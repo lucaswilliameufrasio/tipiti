@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 2026-12-24. Evidências amarradas ao commit `c65653e`
+Última atualização: 2026-12-24 (qualidade em palestras reais no fim do dia). Evidências amarradas ao commit `c65653e`
 (`c65653eebbef7a88e897607b781759f3ecc7adf0`); o APK testado foi compilado desse código (depois dele
 só mudou documentação).
 
@@ -76,12 +76,14 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
 - Celular de verdade: velocidade da transcrição, bateria, aquecimento, RAM em aparelhos de 4 GB ou
   menos, e se fabricantes que matam apps em segundo plano respeitam o foreground service.
 - Gravação de 90 min contínua, e captação real de microfone.
-- Qualidade numa sala de aula real ([audio-de-teste.md](audio-de-teste.md)).
+- Qualidade numa sala de aula gravada pelo celular de um aluno. Palestras reais já foram avaliadas
+  ([motor.md](motor.md#áudio-real-de-palestra-2026-12-24)), sem WER por falta de referência.
 - Acessibilidade: o NitroUI 0.8 não expõe rótulos para leitor de tela.
 
 ## Precisa de quem usa
 
-1. ~15 min de uma aula real gravada no celular, para o veredito de qualidade.
+1. Se possível, alguns minutos de uma aula gravada no celular de um aluno, e alguém que revise um
+   trecho contra o áudio para medir a taxa de erro.
 2. Escolher a direção visual ([direcao-visual.md](direcao-visual.md)); a 1 está aplicada provisoriamente.
 3. Atualizar o catálogo `project-names` com o Tipiti (não mexi: o repositório tinha mudanças de
    outra sessão e a regra era não tocar em outros repositórios).

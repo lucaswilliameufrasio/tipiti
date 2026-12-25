@@ -59,3 +59,80 @@ um celular:** velocidade, bateria e aquecimento num aparelho real não foram tes
 
 A RAM fica perto de 0,9 GiB com o modelo carregado, independente da duração (o áudio é lido bloco
 a bloco). Em celulares com 4 GB ou menos isso precisa ser medido.
+
+## Áudio real de palestra (2026-12-24)
+
+Duas palestras reais em pt-BR, 15 min cada (minutos 10 a 25 do original), 16 kHz mono, fornecidas
+para uso local. **Os arquivos não estão no repositório e não devem ser redistribuídos**; as fontes
+e licenças estão em [audio-de-teste.md](audio-de-teste.md). Medido com a CLI de bancada, 4 threads,
+no commit `28b93d3` (motor sem mudanças desde `6f19a0c`).
+
+| Palestra | Blocos | Tempo de parede (2 execuções) | Pico de RAM | Truncados |
+|---|---|---|---|---|
+| Gilberto Maringoni, Jornadas 2017 (economia e ditadura) | 16 | 60,4 s / 76,7 s | 897 / 891 MiB | 0 |
+| Mayra Corrêa e Castro, palestra no IBRA (aromaterapia) | 16 | 89,7 s / 82,9 s | 872 / 866 MiB | 0 |
+
+A máquina estava sendo usada por outros processos (load average ~23 em 24 threads), por isso os
+tempos variam entre execuções; fica entre ~10x e ~15x mais rápido que o tempo real **neste
+desktop**. O texto saiu idêntico byte a byte nas duas execuções. Celular continua não medido.
+
+### Leitura da qualidade
+
+Não há transcrição de referência, então **não há WER**. Li os dois textos inteiros (2 387 e
+2 130 palavras), mas **não ouvi o áudio**: os erros abaixo são os que dá para reconhecer pelo
+contexto ou por conhecer o nome certo. Um erro que forma uma frase plausível passa despercebido
+nessa leitura, então a taxa real de erro é maior do que a lista sugere.
+
+**O que funciona bem**
+
+- O raciocínio do palestrante dá para acompanhar do começo ao fim. A pontuação, os acentos e a
+  divisão em frases são bons, e o vocabulário comum quase não tem erro. Exemplo (Maringoni, 0:02:00):
+  "Ela demandou eletrificação do Estado, demandou estradas, demandou um investimento pesado em
+  infraestrutura, mas ela demanda importações pesadas de máquinas e equipamentos".
+- Datas, números e siglas comuns saem certos: "a partir de 1890 até 1920", "Geisel toma posse em
+  março de 74", "Embrapa", "CNPq", "BNDES", "Anvisa", "CNPJ".
+- Nenhum bloco truncado, nenhum trecho inventado ou repetido em loop.
+
+**Onde erra: nomes próprios e termos técnicos**, justamente o que um estudante anota.
+
+| Palestra | Transcrito | Provável | Observação |
+|---|---|---|---|
+| Maringoni | "o gás", "do gás no CPDOC" | Geisel | várias vezes; "Geisel" também aparece certo |
+| Maringoni | "o Hélio Gás parece citar" | o Elio Gaspari cita | |
+| Maringoni | "Reiseluz", "Resveloso" | Reis Velloso | também sai "Reis Veloso"; grafia inconsistente |
+| Maringoni | "política de arroz salarial", "impõe o arroz salarial" | arrocho salarial | "arrocho" também aparece certo |
+| Maringoni | "Eugênio Goudin" · "Moca, do Braz" · "da Filco" | Eugênio Gudin · Mooca, Brás · Philco | |
+| Maringoni | "nobreza é oblige" | noblesse oblige | |
+| Mayra | "Lazula", "Laszlo", "LASLO", "Lasdo", "Laslo", "Lázaro" | uma única marca | seis grafias para o mesmo nome |
+| Mayra | "Shiley Price", "Chile Price" | Shirley Price | |
+| Mayra | "Robert Serran" · "Paul Belach" · "Daniel Penuel" | Robert Tisserand · Paul Belaiche · Daniel Pénoël | autores de referência da área |
+| Mayra | "carbono hipercrítico" · "cromaterapia" | CO₂ supercrítico · cromoterapia | |
+
+Outros padrões:
+
+- Hesitações ficam no texto ("o o o golpe", "da da da da empresa nacional", "e e e"), apesar do
+  estilo "clean".
+- Algumas frases saem truncadas ou emendadas. Exemplo (Maringoni, 0:12:26): "a ditadura cai por força
+  de uma campanha democrática nossa, e a gente não percebia, acho eu, liberal do empresariado."
+  Aparecem maiúsculas no meio da frase onde o modelo partiu um pedaço ("quanto mais ela desenvolve,
+  Mas ela demanda").
+
+### Veredito
+
+**Serve para estudar como primeira versão, não como texto final.** Nas duas palestras dá para
+entender e resumir o conteúdo sem reescrever metade: o grosso do texto está certo e legível, e os
+erros se concentram em poucas palavras. O custo real está nos nomes de autores, marcas, lugares e
+termos técnicos, que saem errados ou com grafias diferentes no mesmo texto. Quem for citar ou
+pesquisar um nome precisa conferir no áudio (tocar o trecho) ou numa fonte. A busca também perde
+força: procurar "Geisel" não acha os trechos onde saiu "gás".
+
+Limites deste veredito:
+
+- As duas são palestras de um falante só, com áudio de evento. Uma sala de aula gravada pelo
+  celular do aluno (microfone longe, eco, perguntas da turma) ainda não foi testada e deve ser pior.
+- Sem ouvir o áudio e sem referência não dá para quantificar; uma revisão humana de alguns
+  minutos contra o áudio daria um número honesto.
+
+Melhorias possíveis, ainda não feitas: um glossário por gravação (nomes que o usuário corrige uma
+vez e o app sugere trocar no resto do texto) e remover repetições curtas ("o o o") na exibição,
+mantendo o texto original intacto.
