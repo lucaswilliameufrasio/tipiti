@@ -31,10 +31,8 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
 - 🟡 **90 min com a tela bloqueada:** o código não tem limite de duração (arquivos de 5 min, para só
   com menos de 64 MiB livres), mas a gravação mais longa feita no emulador foi de ~1,5 min.
   O teste de 90 min num celular está pendente.
-- 🟡 **Captação real do microfone:** no emulador o áudio chegou zerado. O emulador desta máquina não
-  consegue abrir o PulseAudio do PipeWire (`Could not init 'pa' audio driver`, com e sem sandbox,
-  também com `-audio alsa`), então não existe microfone de verdade ali. A transcrição no app foi
-  testada injetando 8 min de palestra nos arquivos de uma gravação.
+- ✅ **Captação real do microfone:** no POCO F5 Pro, uma gravação de 95 s foi salva com sinal normal
+  (RMS 2252 nos primeiros 41 s; no emulador o áudio vinha zerado).
 
 ### Transcrição
 
@@ -71,11 +69,24 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
   em C já compila e roda no desktop e é a base prevista.
 - ⬜ iOS: o módulo nativo responde "ainda não funciona no iOS".
 
+## Num celular de verdade (2026-12-25)
+
+POCO F5 Pro, Android 15, 12 GB de RAM, ligado no USB. O APK era o mesmo código, só marcado como
+depurável para receber a palestra de 15 min do Maringoni.
+
+- ✅ Transcrição pelo app em 111 s (~8x o tempo real), texto idêntico ao da CLI no mesmo aparelho.
+- ✅ Cancelar em 6 de 16 partes, continuar, `kill -9` em 9 de 16, reabrir e continuar até o fim: os
+  blocos prontos não foram refeitos e o texto final saiu idêntico. A última parte rodou com o app
+  em segundo plano.
+- ✅ Buscar "cronico" acha "crônico"; tocar num trecho destaca e avança o tempo; corrigir marca
+  "corrigido"; o TXT exportado leva a correção. Markdown e SRT não foram abertos ali.
+- 🟡 Com o teclado aberto na busca, o player fica escondido: para pausar é preciso fechar o teclado.
+
 ## Não testado
 
-- Celular de verdade: velocidade da transcrição, bateria, aquecimento, RAM em aparelhos de 4 GB ou
-  menos, e se fabricantes que matam apps em segundo plano respeitam o foreground service.
-- Gravação de 90 min contínua, e captação real de microfone.
+- RAM em aparelhos de 4 GB ou menos, bateria fora do carregador, e se fabricantes que matam apps em
+  segundo plano respeitam o foreground service por muito tempo e com a tela bloqueada.
+- Gravação de 90 min contínua.
 - Qualidade numa sala de aula gravada pelo celular de um aluno. Palestras reais já foram avaliadas
   ([motor.md](motor.md#áudio-real-de-palestra-2026-12-24)), sem WER por falta de referência.
 - Acessibilidade: o NitroUI 0.8 não expõe rótulos para leitor de tela.
