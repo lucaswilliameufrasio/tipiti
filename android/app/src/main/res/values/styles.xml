@@ -1,6 +1,8 @@
 <resources>
-  <style name="NitroUITheme" parent="Theme.Material3.DayNight.NoActionBar">
-    <item name="android:windowLightStatusBar">true</item>
-    <item name="android:windowLightNavigationBar">true</item>
+  <!-- The app is always dark (src/theme.ts), so system bars use light icons. -->
+  <style name="NitroUITheme" parent="Theme.Material3.Dark.NoActionBar">
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
+    <item name="android:windowBackground">@color/tipiti_canvas</item>
   </style>
 </resources>

@@ -20,10 +20,17 @@
     "start": "nitro-ui start",
     "ios": "nitro-ui ios",
     "android": "nitro-ui android",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --deny-warnings src scripts Modules/Tipiti/src",
+    "test": "bun test src/domain",
+    "typecheck:test": "tsc -p tsconfig.test.json --noEmit",
+    "licenses:check": "bun scripts/gen-licenses.ts --check",
+    "check": "bun run lint && bun run typecheck && bun run typecheck:test && bun run test && bun run licenses:check"
   },
   "devDependencies": {
+    "@types/bun": "^1.5.0",
     "@types/react": "19.3.0",
+    "oxlint": "1.99.0",
     "typescript": "7.0.2"
   }
 }
