@@ -1,0 +1,9 @@
+// Applied to NitroUI's runtime library.
+// libtipiti_jni.so comes from scripts/build-engine-android.sh (engine + transcribe.cpp).
+android {
+  sourceSets {
+    main {
+      jniLibs.srcDirs += [new File(buildscript.sourceFile.parentFile, "jniLibs")]
+    }
+  }
+}

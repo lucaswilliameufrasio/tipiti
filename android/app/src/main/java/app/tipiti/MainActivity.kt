@@ -1,4 +1,4 @@
-package com.example.tipiti
+package app.tipiti
 
 import com.margelo.nitroui.runtime.NitroActivity
 

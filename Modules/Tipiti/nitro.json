@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "tipiti"
+  ],
+  "apple": {
+    "moduleName": "Tipiti"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "tipiti"
+    ],
+    "cxxLibName": "Tipiti"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}

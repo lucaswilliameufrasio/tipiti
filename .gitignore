@@ -9,3 +9,7 @@ android/local.properties
 android/**/build/
 android/**/.cxx/
 .env*.local
+
+# Built by scripts/build-engine-android.sh
+Modules/Tipiti/android/jniLibs/
+build/
