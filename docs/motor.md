@@ -74,7 +74,21 @@ no commit `28b93d3` (motor sem mudanças desde `6f19a0c`).
 
 A máquina estava sendo usada por outros processos (load average ~23 em 24 threads), por isso os
 tempos variam entre execuções; fica entre ~10x e ~15x mais rápido que o tempo real **neste
-desktop**. O texto saiu idêntico byte a byte nas duas execuções. Celular continua não medido.
+desktop**. O texto saiu idêntico byte a byte nas duas execuções.
+
+### No celular (2026-12-25)
+
+POCO F5 Pro (23013PC75G, 12 GB de RAM, Android 15), a palestra do Maringoni de 15 min, com o mesmo
+motor compilado para arm64 e rodado pelo `adb shell` — **fora do app**, sem o serviço em segundo plano.
+
+| Threads | Tempo | Pico de RAM | Bateria | Temperatura |
+|---|---|---|---|---|
+| 4 | 118,8 s (~7,6x o tempo real) | 802 MiB | 85% → 84% | 36,2 °C → 38,0 °C |
+| 6 | 212,2 s (~4,2x) | 802 MiB | 84% → 83% | 38,9 °C → 41,0 °C |
+
+O texto saiu igual nas duas. A rodada de 6 threads começou com o aparelho mais quente, então parte
+da diferença pode ser aquecimento; mesmo assim não há motivo para passar das 4 que o app já usa. O
+celular estava no USB, carregando, e com outro app aberto. Aula de 90 min não foi medida.
 
 ### Leitura da qualidade
 
