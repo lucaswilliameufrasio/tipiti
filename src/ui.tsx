@@ -7,6 +7,7 @@ import {
   TapGestureRecognizer,
   Text,
   View,
+  useKeyboardInset,
   useSafeAreaInsets,
 } from 'nitro-ui-renderer'
 import { color, font, radius, space, TOUCH, type } from './theme'
@@ -93,8 +94,10 @@ export function IconButton(props: { icon: any; onPress: () => void; size?: numbe
 /** Screen with its own header (the native bar is hidden). */
 export function Screen(props: { title?: string; onBack?: () => void; right?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   const insets = useSafeAreaInsets()
+  // Keeps the footer (player, save button) above the open keyboard.
+  const keyboard = useKeyboardInset()
   return (
-    <View layout={{ flex: 1 }} style={{ background: color.canvas }}>
+    <View layout={{ flex: 1, paddingBottom: keyboard }} style={{ background: color.canvas }}>
       <View
         layout={{
           paddingTop: insets.top + space.m,

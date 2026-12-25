@@ -80,7 +80,7 @@ depurável para receber a palestra de 15 min do Maringoni.
   em segundo plano.
 - ✅ Buscar "cronico" acha "crônico"; tocar num trecho destaca e avança o tempo; corrigir marca
   "corrigido"; o TXT exportado leva a correção. Markdown e SRT não foram abertos ali.
-- 🟡 Com o teclado aberto na busca, o player fica escondido: para pausar é preciso fechar o teclado.
+- ✅ O player ficava escondido atrás do teclado na busca; corrigido em `Screen` e conferido no aparelho.
 
 ## Não testado
 
@@ -95,7 +95,7 @@ depurável para receber a palestra de 15 min do Maringoni.
 
 1. Se possível, alguns minutos de uma aula gravada no celular de um aluno, e alguém que revise um
    trecho contra o áudio para medir a taxa de erro.
-2. Escolher a direção visual ([direcao-visual.md](direcao-visual.md)); a 1 está aplicada provisoriamente.
+2. ~~Escolher a direção visual~~: decidida, a 1 ([direcao-visual.md](direcao-visual.md)).
 3. Atualizar o catálogo `project-names` com o Tipiti (não mexi: o repositório tinha mudanças de
    outra sessão e a regra era não tocar em outros repositórios).
 4. Autorizar, se quiser, criar o repositório no GitHub ou publicar alguma coisa. Nada foi publicado.

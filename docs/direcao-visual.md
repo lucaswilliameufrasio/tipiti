@@ -1,7 +1,7 @@
 # Direção visual
 
-**Estado: provisória, aguardando escolha.** O app usa a direção 1 porque foi a que pareceu boa pela
-descrição.
+**Estado: decidida.** O usuário escolheu a direção 1, Gravador, em 2026-12-25, depois de comparar as
+três abaixo.
 
 A primeira comparação foi descartada: eram o mesmo desenho em escuro, claro e misturado. As três
 abaixo mudam layout, letra e modo de ler, com o mesmo conteúdo ([fonte](direcoes/direcoes.html)).

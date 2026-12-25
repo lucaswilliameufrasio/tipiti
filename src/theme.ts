@@ -1,4 +1,4 @@
-// Direction 1, "gravador de campo" (provisional, see docs/direcao-visual.md).
+// Direction 1, "gravador de campo" (chosen, see docs/direcao-visual.md).
 // Every color and type size of the app comes from here, so switching to
 // another direction is a change to this file only.
 import mono from './assets/fonts/JetBrainsMono-Medium.ttf'
