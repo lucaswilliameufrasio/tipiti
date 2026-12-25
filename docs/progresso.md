@@ -1,0 +1,95 @@
+# Progresso
+
+Última atualização: 2026-12-24. Evidências amarradas ao commit `c65653e`
+(`c65653eebbef7a88e897607b781759f3ecc7adf0`); o APK testado foi compilado desse código (depois dele
+só mudou documentação).
+
+## Checks locais (sem CI hospedado)
+
+| Check | Comando | Resultado |
+|---|---|---|
+| Lint | `bun run lint` (oxlint 1.99.0, `--deny-warnings`) | 0 avisos, 0 erros |
+| Typecheck do app | `bun run typecheck` | limpo |
+| Typecheck de testes e scripts | `bun run typecheck:test` | limpo |
+| Testes de domínio | `bun run test` | 21 passam, 0 falham |
+| Licenças embutidas iguais às fontes | `bun run licenses:check` | ok |
+| Testes da camada C | `ninja -C build/engine test_plan && ./build/engine/test_plan` | `test_plan: ok` |
+| APK release | `bun run android --build-only --release` | BUILD SUCCESSFUL, 56,9 MB, `libtipiti_jni.so` para arm64-v8a e x86_64, sem o modelo |
+
+## Critérios de pronto
+
+Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ não feito
+
+### Gravação
+
+- ✅ Lembrete de consentimento antes da primeira gravação (emulador).
+- ✅ Foreground service do tipo microfone, com notificação fixa e ação Parar; segue gravando com a
+  tela apagada (`dumpsys`: `isForeground=true types=0x80` com `mWakefulness=Asleep`).
+- ✅ Sobrevive ao processo morto: `kill -9` no meio da gravação deixou 83,8 s em `mic-0000.pcm`; o app
+  reabre mostrando "Gravação interrompida — áudio salvo", e esse áudio foi transcrito.
+- ✅ Parar pelo botão fecha os arquivos e remove o `recording.lock`.
+- 🟡 **90 min com a tela bloqueada:** o código não tem limite de duração (arquivos de 5 min, para só
+  com menos de 64 MiB livres), mas a gravação mais longa feita no emulador foi de ~1,5 min.
+  O teste de 90 min num celular está pendente.
+- 🟡 **Captação real do microfone:** no emulador o áudio chegou zerado. O emulador desta máquina não
+  consegue abrir o PulseAudio do PipeWire (`Could not init 'pa' audio driver`, com e sem sandbox,
+  também com `-audio alsa`), então não existe microfone de verdade ali. A transcrição no app foi
+  testada injetando 8 min de palestra nos arquivos de uma gravação.
+
+### Transcrição
+
+- ✅ No aparelho, com timestamps por palavra (`block-NNNN.json`).
+- ✅ Progresso na tela e na notificação ("4 min de 8 min · parte 4 de 9").
+- ✅ Cancelar e continuar: no app parou em 5 de 9 partes e continuou dali até 9/9; na CLI, 62,8 min
+  cancelados após 5 blocos e retomados sem refazer nada.
+- ✅ Falha não apaga áudio: o motor nunca escreve nos `.pcm`; blocos vão por arquivo temporário e rename.
+- ✅ Bloco silencioso é marcado `silence` e a tela explica que não houve fala.
+- ✅ Arquivo longo medido no desktop: 62,8 min em ~141 s, pico de 878 MiB; 32,7 min com 4 threads
+  em 98,9 s, pico de 872 MiB ([motor.md](motor.md)).
+
+### Leitura
+
+- ✅ Ler por trechos com marcação de tempo; tocar num trecho toca o áudio dali e destaca o trecho.
+- ✅ Corrigir (toque longo): salvo em `edits.json`, marcado como "corrigido", reversível.
+- ✅ Buscar sem acento ("reflexao" acha "reflexão").
+- ✅ Exportar TXT, Markdown e SRT pela folha de compartilhamento do Android (`FileProvider`).
+
+### Modelo
+
+- ✅ Baixado no primeiro uso, com tamanho visível, progresso e SHA-256 conferido.
+- ✅ Retomada: processo morto com 64,7 MB baixados; "Continuar download" seguiu dali e terminou verificado.
+- ✅ Importar de arquivo pelo seletor do sistema, com SHA-256 conferido durante a cópia.
+- ✅ Pouco espaço: com 165 MB livres o app avisa antes e recusa o download, sem deixar arquivo parcial.
+- ✅ Fora do APK (o APK não contém nenhum `.gguf`).
+
+### Outros
+
+- ✅ Licenças do transcribe.cpp, ggml, miniz, Silero VAD, JetBrains Mono e dos pesos (Apache 2.0) na
+  tela Sobre, com o texto completo.
+- ✅ Sem diálogos do navegador ou do sistema para confirmar: apagar gravação e apagar modelo são inline.
+- ⬜ **Linux desktop** (microfone + monitor do PipeWire como faixas separadas): não começado. O motor
+  em C já compila e roda no desktop e é a base prevista.
+- ⬜ iOS: o módulo nativo responde "ainda não funciona no iOS".
+
+## Não testado
+
+- Celular de verdade: velocidade da transcrição, bateria, aquecimento, RAM em aparelhos de 4 GB ou
+  menos, e se fabricantes que matam apps em segundo plano respeitam o foreground service.
+- Gravação de 90 min contínua, e captação real de microfone.
+- Qualidade numa sala de aula real ([audio-de-teste.md](audio-de-teste.md)).
+- Acessibilidade: o NitroUI 0.8 não expõe rótulos para leitor de tela.
+
+## Precisa de quem usa
+
+1. ~15 min de uma aula real gravada no celular, para o veredito de qualidade.
+2. Escolher a direção visual ([direcao-visual.md](direcao-visual.md)); a 1 está aplicada provisoriamente.
+3. Atualizar o catálogo `project-names` com o Tipiti (não mexi: o repositório tinha mudanças de
+   outra sessão e a regra era não tocar em outros repositórios).
+4. Autorizar, se quiser, criar o repositório no GitHub ou publicar alguma coisa. Nada foi publicado.
+5. Definir a licença do próprio Tipiti.
+
+## Próximos passos
+
+- Teste num Android físico: 90 min com a tela bloqueada, transcrição medida (tempo, bateria, temperatura).
+- Linux desktop sobre o mesmo motor.
+- Realçar o termo buscado dentro do trecho (hoje a busca filtra os trechos, mas não marca a palavra).
