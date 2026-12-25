@@ -98,8 +98,8 @@ depurável para receber a palestra de 15 min do Maringoni.
 2. ~~Escolher a direção visual~~: decidida, a 1 ([direcao-visual.md](direcao-visual.md)).
 3. Atualizar o catálogo `project-names` com o Tipiti (não mexi: o repositório tinha mudanças de
    outra sessão e a regra era não tocar em outros repositórios).
-4. Autorizar, se quiser, criar o repositório no GitHub ou publicar alguma coisa. Nada foi publicado.
-5. Definir a licença do próprio Tipiti.
+4. ~~Criar o repositório no GitHub~~: público desde 2026-12-25. O app não está em nenhuma loja.
+5. ~~Definir a licença do próprio Tipiti~~: MIT.
 
 ## Próximos passos
 

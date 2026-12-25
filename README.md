@@ -4,8 +4,8 @@ Tipiti grava uma aula, palestra ou reunião presencial no celular e transcreve o
 no próprio aparelho. Não tem conta, nuvem nem telemetria: a internet só é usada uma vez, para baixar
 o modelo de fala.
 
-> Estado: MVP para Android, testado em emulador. Ainda não foi testado num celular de verdade nem
-> publicado. Veja [docs/progresso.md](docs/progresso.md).
+> Estado: MVP para Android, testado em emulador e num celular (POCO F5 Pro). Ainda não está em
+> nenhuma loja, e o iOS não foi implementado. Veja [docs/progresso.md](docs/progresso.md).
 
 ## Como é
 
@@ -73,7 +73,8 @@ Validação é local; não há CI hospedado.
 
 ## Licenças
 
+O Tipiti é distribuído sob a licença [MIT](LICENSE).
+
 O código de terceiros embutido (transcribe.cpp, ggml, miniz, Silero VAD) e a fonte JetBrains Mono
 têm os textos de licença copiados em `src/domain/licenses.generated.ts` por
 `scripts/gen-licenses.ts` e aparecem na tela Sobre. Os pesos do modelo (Apache 2.0) não vão no APK.
-O próprio Tipiti ainda não tem licença definida.
