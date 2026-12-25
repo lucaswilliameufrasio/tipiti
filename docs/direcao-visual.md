@@ -1,16 +1,21 @@
 # Direção visual
 
 **Estado: provisória, aguardando escolha.** O app usa a direção 1 porque foi a que pareceu boa pela
-descrição; todos os valores estão em `src/theme.ts`, então trocar é mexer num arquivo só.
+descrição.
 
-As três direções comparadas, cada uma com a tela de gravação e a de leitura, estão no canvas
-privado: https://claude.ai/artifact/SoCQjAsxWKgxNrXMzngEBT
+A primeira comparação foi descartada: eram o mesmo desenho em escuro, claro e misturado. As três
+abaixo mudam layout, letra e modo de ler, com o mesmo conteúdo ([fonte](direcoes/direcoes.html)).
 
-| | Direção | Ideia | Base |
+![Início, gravação e leitura nas três direções](direcoes/tres-direcoes.png)
+
+| | Direção | O que muda | Referência |
 |---|---|---|---|
-| 1 | **Gravador de campo** (em uso) | Escuro, laranja de "gravando", cronômetro e números em mono | canvas `#141619`, texto `#ECEEF0`, destaque `#FF6A1A` |
-| 2 | **Clara** | Fundo branco puro, foco na leitura longa | branco, cinza neutro, destaque laranja queimado |
-| 3 | **Misto** | Gravação escura; leitura com modo claro | as duas acima, por tela |
+| 1 | **Gravador** (em uso) | escuro, um laranja, cartões, números de visor | TP-7, ProCorder, Gravador do iOS |
+| 2 | **Letra de música** | letra enorme, cor na tela inteira, acompanha a fala | letras sincronizadas do Spotify e do Apple Music |
+| 3 | **Folha de estudo** | branco, compacto, régua de tempo na margem, marca-texto | transcrição do Otter |
+
+São desenhos, não telas do app. "Buscar em tudo" (3) ainda não existe. A 2 e a 3 mexem nas telas,
+não só em `src/theme.ts`.
 
 Nenhuma usa fundo creme, bege, papel ou pastel.
 
