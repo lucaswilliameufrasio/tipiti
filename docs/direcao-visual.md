@@ -28,7 +28,7 @@ Nenhuma usa fundo creme, bege, papel ou pastel.
 
 ## Linux
 
-**Estado: mistura pedida pelo usuário em 2026-12-27, aguardando confirmação do desenho.** Dois modelos
+**Estado: decidida.** O usuário confirmou esta mistura em 2026-12-27. Dois modelos
 fizeram três direções cada, a partir do mesmo pedido e com pesquisa própria. A mistura usa a "Margem"
 (painel laranja com o desenho do tipiti, busca ao lado do texto) sem serifa, e a tela de gravação da
 "Mesa de som" nas mesmas cores ([fonte](direcoes/linux.html)).
@@ -38,8 +38,21 @@ fizeram três direções cada, a partir do mesmo pedido e com pesquisa própria.
 Referências: Apostrophe (foco no trecho atual), oTranscribe (texto e áudio juntos), Audacity (medidores)
 e Decibels (cursor de reprodução).
 
-**Interface: GPUI Kit.** O NitroUI não atende Linux. O Rune foi comparado e tem desempenho parecido, mas
-não tem versão lançada; sua vantagem era dividir a base com o iOS, que segue no NitroUI.
+**Interface: GPUI Kit (recomendado).** O NitroUI não atende Linux. A tela de gravação, com duas ondas
+de 390 barras a 20 quadros por segundo, foi feita em quatro frameworks e medida duas vezes num KWin
+virtual com GPU, com a máquina ocupada (diferenças pequenas não significam nada):
+
+| | CPU | Memória (PSS) | Executável | Observação |
+|---|---|---|---|---|
+| GPUI Kit 1.1 | 2,4 a 4,1% | 109 a 126 MB | 36 MB | negrito só com fontes de peso fixo; sem espaçamento de letras |
+| egui 0.38 | 1,8 a 2,0% | 117 a 128 MB | 22 MB | cada peso de letra é uma família à parte |
+| Slint 1.19 | 4,2 a 4,4% | 77 a 120 MB | 22 MB | GPLv3 ou licença gratuita que exige crédito ao Slint |
+| Iced 0.14 | 1,9% | 113 a 162 MB | 16 MB | sem AccessKit (leitor de tela) nas dependências |
+
+O Rune foi medido antes, com outra tela: desempenho parecido, mas sem versão lançada.
+
+**Fontes:** o GPUI ignora o peso de fontes variáveis (testado com a Adwaita Sans). O app precisa levar
+arquivos de peso fixo; com eles, 600 e 800 saíram certos.
 
 ## Regras que valem para qualquer direção
 
