@@ -1,10 +1,13 @@
 //! Recordings on disk, in the format of docs/formato-gravacao.md.
+use crate::transcript::write_whole;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
 
 pub const SAMPLE_RATE: u64 = 16_000;
+/// Audio files hold 5 minutes each.
+pub const SEGMENT_SAMPLES: u64 = 5 * 60 * SAMPLE_RATE;
 
 /// Who is heard on a track. The file prefix is the engine's track name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,6 +115,16 @@ impl Store {
         Ok((meta, dir))
     }
 
+    pub fn rename(&self, id: &str, title: &str) -> Result<()> {
+        let dir = self.path(id)?;
+        let mut meta = read_meta(&dir).context("essa gravação não existe")?;
+        meta.title = title.trim().to_owned();
+        if meta.title.is_empty() {
+            bail!("o título não pode ficar vazio");
+        }
+        write_whole(&dir.join("recording.json"), &serde_json::to_vec(&meta)?)
+    }
+
     /// Newest first. Folders without valid metadata are skipped.
     pub fn list(&self) -> Result<Vec<(Meta, PathBuf)>> {
         let mut found = Vec::new();
@@ -177,6 +190,37 @@ pub fn duration_ms(dir: &Path) -> u64 {
         / SAMPLE_RATE
 }
 
+/// Blocks done and planned, over the tracks that have audio.
+pub fn blocks(dir: &Path) -> (usize, usize) {
+    let (mut done, mut planned) = (0, 0);
+    for track in Track::ALL.into_iter().filter(|t| samples(dir, *t) > 0) {
+        let dir = dir.join(track.transcript_dir());
+        let Ok(plan) = fs::read_to_string(dir.join("plan.txt")) else {
+            planned += 1; // not planned yet: something is still missing
+            continue;
+        };
+        let total = plan.lines().count().saturating_sub(2);
+        planned += total;
+        done += (0..total)
+            .filter(|i| dir.join(format!("block-{i:04}.json")).exists())
+            .count();
+    }
+    (done, planned)
+}
+
+pub fn free_bytes(dir: &Path) -> Result<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let path = std::ffi::CString::new(dir.as_os_str().as_bytes())?;
+    // SAFETY: zeroed statvfs is a valid out parameter; the path is NUL-terminated.
+    unsafe {
+        let mut stat = std::mem::zeroed::<libc::statvfs>();
+        if libc::statvfs(path.as_ptr(), &mut stat) != 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        Ok(stat.f_bavail as u64 * stat.f_frsize as u64)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lock {
     None,
@@ -227,5 +271,30 @@ mod tests {
         assert_eq!(lock_state(tmp.path()), Lock::Recording);
         drop(file);
         assert_eq!(lock_state(tmp.path()), Lock::Interrupted);
+    }
+
+    #[test]
+    fn counts_blocks_of_both_tracks_and_renames() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = Store::new(tmp.path().into());
+        let (meta, dir) = store.create(None).unwrap();
+        assert_eq!(blocks(&dir), (0, 0));
+        for (track, blocks) in [(Track::Mic, 2), (Track::Sys, 0)] {
+            fs::write(dir.join(segment_name(track, 0)), [0; 4]).unwrap();
+            let out = dir.join(track.transcript_dir());
+            fs::create_dir(&out).unwrap();
+            for i in 0..blocks {
+                fs::write(out.join(format!("block-{i:04}.json")), "").unwrap();
+            }
+        }
+        fs::write(
+            dir.join("transcript/plan.txt"),
+            "tipiti-plan 1\nsamples 2\n0 1\n1 2\n",
+        )
+        .unwrap();
+        assert_eq!(blocks(&dir), (2, 3), "the other track was not planned yet");
+        store.rename(&meta.id, " Reunião ").unwrap();
+        assert_eq!(store.list().unwrap()[0].0.title, "Reunião");
+        assert!(store.rename(&meta.id, " ").is_err() && store.rename("nao-existe", "x").is_err());
     }
 }

@@ -1,4 +1,4 @@
-//! Command line for the recorder and the engine, without the window.
+//! Opens the window, or runs one command in the terminal.
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
 use std::io::Write;
@@ -10,13 +10,16 @@ use tipiti_desktop::capture::{self, Options, Recorder};
 use tipiti_desktop::engine::{Engine, Outcome};
 use tipiti_desktop::store::{self, Lock, Store, Track};
 use tipiti_desktop::transcript::{self, clock};
+use tipiti_desktop::ui;
 
 /// Grava o microfone e o som do computador e transcreve nesta máquina.
+///
+/// Sem comando, abre a janela.
 #[derive(Parser)]
 #[command(version)]
 struct Cli {
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Subcommand)]
@@ -55,8 +58,19 @@ enum Command {
 }
 
 fn main() -> Result<()> {
+    // The interface library's own flags, for screenshots in debug builds.
+    if cfg!(debug_assertions) && std::env::args().any(|a| a == "--scene") {
+        return ui::run(Store::new(std::env::temp_dir().join("tipiti-demo")));
+    }
     let cli = Cli::parse();
     let store = Store::open_default()?;
+    let Some(command) = cli.command else {
+        ui::run(store)?;
+        // A transcription may still be stopping in the engine; finished blocks
+        // are on disk, so leave without running its destructors under it.
+        // SAFETY: ends the process at once; nothing is left to write.
+        unsafe { libc::_exit(0) };
+    };
     let stop = Arc::new(AtomicBool::new(false));
     ctrlc::set_handler({
         let stop = stop.clone();
@@ -64,7 +78,7 @@ fn main() -> Result<()> {
     })?;
     let stopped = || stop.load(Ordering::Acquire);
 
-    match cli.command {
+    match command {
         Command::Microfones => {
             for mic in capture::microphones()? {
                 println!(
@@ -186,7 +200,7 @@ fn main() -> Result<()> {
             }
         }
         Command::Ler { id } => {
-            for p in transcript::read(&store.path(&id)?)? {
+            for p in transcript::read(&store.path(&id)?)?.passages {
                 println!("{}  {}: {}", clock(p.t0), p.track.label(), p.text);
             }
         }

@@ -75,7 +75,14 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
 - ✅ Licenças do transcribe.cpp, ggml, miniz, Silero VAD, JetBrains Mono e dos pesos (Apache 2.0) na
   tela Sobre, com o texto completo.
 - ✅ Sem diálogos do navegador ou do sistema para confirmar: apagar gravação e apagar modelo são inline.
-- 🟡 **Linux desktop** (`desktop/`, Rust): grava e transcreve pelo terminal; ainda sem janela.
+- 🟡 **Linux desktop** (`desktop/`, Rust): grava, transcreve e lê, pela janela ou pelo terminal; falta pacote.
+  - ✅ Janela com início, gravação e leitura, usada de ponta a ponta com som simulado: gravar as duas
+    faixas, pausar (o arquivo não cresce), parar, transcrever, ouvir, buscar, corrigir e exportar SRT
+    pelo diálogo do KDE. Fechar a janela gravando salva a gravação.
+  - ✅ TXT, Markdown e SRT idênticos, byte a byte, aos do código do Android numa palestra de 15 min.
+  - ✅ Num KWin virtual com GPU: 0% de CPU parado (medido no Xvfb), 1% gravando, 4% ouvindo e 187 MB.
+  - ⬜ Baixar o modelo pela janela até o fim (o download, a retomada e a importação têm testes).
+  - ⬜ Não há como apagar uma gravação pela janela: o desenho aprovado não previu.
   - ✅ Microfone e som do computador em duas faixas com a mesma duração. Com aparelhos virtuais, uma
     fala tocada no segundo 18 saiu no segundo 18, e a leitura juntou as duas faixas em ordem.
   - ✅ `kill -9` no meio deixa o áudio salvo e a gravação aparece como interrompida.
@@ -121,5 +128,5 @@ depurável para receber a palestra de 15 min do Maringoni.
 ## Próximos passos
 
 - Teste num Android físico: gravação longa na bateria, e transcrição de uma aula de 90 min medida (tempo, bateria, temperatura).
-- Janela do Linux (GPUI Kit), depois pacote.
+- Pacote do Linux, com o motor compilado para processadores mais antigos também.
 - Realçar o termo buscado dentro do trecho (hoje a busca filtra os trechos, mas não marca a palavra).

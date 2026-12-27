@@ -59,6 +59,7 @@ ter uma segunda faixa, o som do computador:
 
 ## Correções
 
-`edits.json` guarda o texto corrigido por trecho; a chave é o início do trecho em ms. Corrigir de
+`edits.json` guarda o texto corrigido por trecho; a chave é o início do trecho em ms, com
+`sys-` na frente quando o trecho é da faixa do computador (`"sys-23050"`). Corrigir de
 volta para o texto original (ou deixar vazio) remove a correção. O texto do modelo continua em
 `transcript/` e nunca é alterado.

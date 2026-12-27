@@ -2,12 +2,13 @@
 
 # Tipiti
 
-Tipiti grava uma aula, palestra ou reunião presencial no celular e transcreve o áudio em português
-no próprio aparelho. Não tem conta, nuvem nem telemetria: a internet só é usada uma vez, para baixar
+Tipiti grava uma aula, palestra ou reunião e transcreve o áudio em português no próprio aparelho: no
+celular (Android) ou no computador (Linux), onde também grava o som das chamadas. Não tem conta, nuvem nem telemetria: a internet só é usada uma vez, para baixar
 o modelo de fala.
 
-> Estado: MVP para Android, testado em emulador e num celular (POCO F5 Pro). Ainda não está em
-> nenhuma loja, e o iOS não foi implementado. Veja [docs/progresso.md](docs/progresso.md).
+> Estado: MVP para Android, testado em emulador e num celular (POCO F5 Pro), e versão para Linux que
+> roda a partir do código, testada com som simulado e ainda sem chamada real. Não está em nenhuma
+> loja, não tem pacote para Linux, e o iOS não foi implementado. Veja [docs/progresso.md](docs/progresso.md).
 
 ## Como é
 
@@ -22,12 +23,22 @@ Prints do APK release rodando no emulador Android, com uma palestra de licença 
 |---|---|---|
 | ![Leitura com marcação de tempo por trecho; o trecho que está tocando aparece destacado e o player com barra de arrastar embaixo](docs/prints/leitura.png) | ![Tela do modelo de fala: modelo pronto e verificado pelo SHA-256](docs/prints/modelo.png) | ![Tela Sobre e licenças com o texto da licença MIT do transcribe.cpp aberto](docs/prints/licencas.png) |
 
+No Linux, o microfone ("Eu") e o som do computador ("Os outros") ficam em faixas separadas. Prints do
+app com gravações fictícias:
+
+![Início no Linux: lista de gravações com o estado de cada uma e, ao lado, o painel para começar uma nova](docs/prints/linux-inicio.png)
+
+![Gravação no Linux: duas ondas ao vivo, uma para o microfone e outra para o som do computador, com cronômetro, Pausar e Parar e salvar](docs/prints/linux-gravando.png)
+
+![Leitura no Linux: texto com horário e quem fala, busca com a lista de ocorrências e player embaixo](docs/prints/linux-leitura.png)
+
 ## Para que serve
 
 - Gravar uma aula inteira (90 min ou mais) com a tela bloqueada e estudar pelo texto depois.
 - Achar em que momento o professor falou de um assunto: buscar a palavra e tocar o trecho.
 - Corrigir o que o modelo errou ouvindo o trecho, e exportar em TXT, Markdown ou legenda SRT.
 - Registrar uma reunião presencial sem mandar a conversa para um serviço de terceiros.
+- No Linux, gravar uma chamada e ler depois quem disse o quê: você ou os outros.
 
 ## O que resolve
 
@@ -53,6 +64,8 @@ separar o tucupi. O app faz algo parecido com o áudio: espreme a gravação e s
   em `src/screens`, regras puras (trechos, busca, exportação, estados) em `src/domain` com testes.
 - **Módulo nativo** `Modules/Tipiti`: gravação, download e importação do modelo, transcrição em
   segundo plano, player e compartilhamento (Kotlin). iOS ainda não implementado.
+- **Linux** (`desktop/`): Rust com [Rune](https://github.com/anomalyco/rune) para as telas e PipeWire
+  para o som. Mesmo motor, mesmo formato de gravação e mesmas regras de texto do celular.
 - **Motor:** Cohere Transcribe 2 Nano (Q8_0, 528 MB, Apache 2.0) via
   [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) fixado por commit, com uma camada
   C própria que divide o áudio em blocos e salva cada bloco pronto. Detalhes em
@@ -70,14 +83,17 @@ bun run check                              # lint, typecheck, testes, licenças
 JAVA_HOME=… ANDROID_HOME=… bun run android --build-only --release
 ```
 
-Linux (em construção, só terminal; precisa de Rust, CMake, Clang e dos headers do PipeWire):
+Linux (precisa de Rust, CMake, Clang e dos headers do PipeWire):
 
 ```sh
 cd desktop
-cargo run --release -- microfones
+cargo run --release                          # abre a janela
+cargo run --release -- microfones            # ou pelo terminal
 cargo run --release -- gravar                # microfone + som do computador, até Ctrl+C
 cargo run --release -- transcrever <id> --modelo modelo.gguf
 cargo run --release -- ler <id>
+cargo test && cargo clippy --all-targets
+cargo run -- --scene leitura --snap tela.png --settle   # print de uma tela, sem abrir janela
 ```
 
 Motor no desktop (testes da camada C e CLI de bancada): ver [docs/motor.md](docs/motor.md).
@@ -91,3 +107,4 @@ O Tipiti é distribuído sob a licença [MIT](LICENSE).
 O código de terceiros embutido (transcribe.cpp, ggml, miniz, Silero VAD) e a fonte JetBrains Mono
 têm os textos de licença copiados em `src/domain/licenses.generated.ts` por
 `scripts/gen-licenses.ts` e aparecem na tela Sobre. Os pesos do modelo (Apache 2.0) não vão no APK.
+A versão Linux também leva a fonte Adwaita Sans (OFL, texto em `desktop/assets`).

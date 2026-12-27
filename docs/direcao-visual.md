@@ -40,7 +40,8 @@ fizeram três direções cada, a partir do mesmo pedido e com pesquisa própria.
 Referências: Apostrophe (foco no trecho atual), oTranscribe (texto e áudio juntos), Audacity (medidores)
 e Decibels (cursor de reprodução).
 
-**Interface: em decisão entre Rune e GPUI Kit.** O NitroUI não atende Linux. A tela de gravação, com duas ondas
+**Interface: Rune**, decidido pelo usuário em 2026-12-27, fixado no commit `3458ffb`. As telas estão em
+`desktop/src/ui`. O NitroUI não atende Linux. A tela de gravação, com duas ondas
 de 390 barras a 20 quadros por segundo, foi feita em quatro frameworks e medida duas vezes num KWin
 virtual com GPU, com a máquina ocupada (diferenças pequenas não significam nada):
 
@@ -60,10 +61,13 @@ alternadas, também com a máquina ocupada:
 | GPUI Kit 1.1 | 2,4 a 2,5% | 120 a 125 MB | 36 MB | 805 |
 
 O Rune acertou o negrito com a fonte variável do sistema e ajusta o espaço entre letras. Ainda não tem
-versão lançada: é preciso fixar um commit. O leitor de tela não foi testado em nenhum dos dois.
+versão lançada: é preciso fixar um commit. Nas telas prontas, a árvore de
+acessibilidade (AT-SPI) mostrou os botões, campos e trechos com nome, e deu para gravar, ouvir e
+exportar por ela.
 
-**Fontes:** o GPUI ignora o peso de fontes variáveis (testado com a Adwaita Sans). O app precisa levar
-arquivos de peso fixo; com eles, 600 e 800 saíram certos.
+**Fontes:** o app leva a Adwaita Sans variável (a Inter embutida no Rune só vai até o peso 600, e os títulos
+usam 800) e a JetBrains Mono do celular para os números. O GPUI ignora o peso de fontes variáveis (testado com a Adwaita Sans). Com
+arquivos de peso fixo, 600 e 800 saíram certos.
 
 ## Regras que valem para qualquer direção
 

@@ -3,14 +3,13 @@
 //! Each track comes from its own device. A device can start late, stall or
 //! send nothing at all, so missing time is filled with silence: sample N of
 //! both tracks is always the same moment of the recording.
-use crate::store::{SAMPLE_RATE, Track, segment_name};
+use crate::store::{SAMPLE_RATE, SEGMENT_SAMPLES, Track, segment_name};
 use anyhow::Result;
 use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-const SEGMENT_SAMPLES: u64 = 5 * 60 * SAMPLE_RATE;
 const SYNC_EVERY: Duration = Duration::from_secs(5);
 /// Delivery jitter below this is normal and left alone.
 const TOLERANCE_MS: u64 = 250;

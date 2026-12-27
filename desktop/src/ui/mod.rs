@@ -1,0 +1,501 @@
+//! The window: state, what the buttons do, and the frame around the screens.
+#[cfg(debug_assertions)]
+mod demo;
+mod home;
+mod reader;
+mod record;
+#[cfg(test)]
+mod tests;
+mod theme;
+
+use crate::capture::{self, Microphone};
+use crate::engine::{Engine, Outcome};
+use crate::export::{self, Format};
+use crate::job::{Control, Job, Wake};
+use crate::model::{self, Installed};
+use crate::store::{self, Lock, Meta, Store, Track};
+use anyhow::{Result, anyhow};
+use reader::Reader;
+use record::Recording;
+use rune::{
+    AppSpec, Cx, El, FileDialogOptions, Key, KeyEvent, TextEdit, Titlebar, Tx, col, icon, row, text,
+};
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use theme::*;
+
+pub struct Item {
+    pub meta: Meta,
+    pub dir: PathBuf,
+    pub duration_ms: i64,
+    pub done: usize,
+    pub planned: usize,
+    pub lock: Lock,
+}
+
+impl Item {
+    pub fn is_transcribed(&self) -> bool {
+        self.planned > 0 && self.done >= self.planned
+    }
+}
+
+pub enum Screen {
+    Home,
+    Recording(Box<Recording>),
+    Reader(Box<Reader>),
+}
+
+/// The one menu that can be open.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Menu {
+    Microphone,
+    Export,
+}
+
+pub struct State {
+    store: Store,
+    wake: Wake,
+    screen: Screen,
+    menu: Option<Menu>,
+    items: Vec<Item>,
+    /// Filter by title, open when set.
+    filter: Option<TextEdit>,
+    microphones: Vec<Microphone>,
+    finding: Option<Job<Vec<Microphone>>>,
+    /// Node name; `None` follows the system's default.
+    microphone: Option<String>,
+    computer: bool,
+    transcribing: Option<(String, Job<Outcome>)>,
+    queue: VecDeque<String>,
+    has_model: bool,
+    /// Someone asked to transcribe without the model installed.
+    needs_model: bool,
+    installing: Option<Job<Installed>>,
+    notice: Option<String>,
+}
+
+impl State {
+    pub fn new(store: Store) -> Self {
+        let mut state = Self {
+            has_model: store.default_model().exists(),
+            store,
+            wake: std::sync::Arc::new(|| {}),
+            screen: Screen::Home,
+            menu: None,
+            items: Vec::new(),
+            filter: None,
+            microphones: Vec::new(),
+            finding: None,
+            microphone: None,
+            computer: true,
+            transcribing: None,
+            queue: VecDeque::new(),
+            needs_model: false,
+            installing: None,
+            notice: None,
+        };
+        state.refresh();
+        state
+    }
+
+    fn refresh(&mut self) {
+        let listed = self.store.list().unwrap_or_else(|e| {
+            self.notice = Some(format!("Não deu para ler as gravações: {e:#}"));
+            Vec::new()
+        });
+        let item = |(meta, dir): (Meta, PathBuf)| {
+            let (done, planned) = store::blocks(&dir);
+            Item {
+                duration_ms: store::duration_ms(&dir) as i64,
+                lock: store::lock_state(&dir),
+                meta,
+                dir,
+                done,
+                planned,
+            }
+        };
+        self.items = listed.into_iter().map(item).collect();
+    }
+
+    fn item(&self, id: &str) -> Option<&Item> {
+        self.items.iter().find(|i| i.meta.id == id)
+    }
+
+    /// Shows the error, when there is one.
+    fn check<T>(&mut self, result: Result<T>) -> Option<T> {
+        result
+            .map_err(|e| self.notice = Some(format!("{e:#}")))
+            .ok()
+    }
+
+    fn find_microphones(&mut self) {
+        let job = Job::start(self.wake.clone(), |_| capture::microphones());
+        self.finding = self.check(job);
+    }
+
+    fn start_recording(&mut self, tx: &mut Tx) {
+        self.menu = None;
+        let started = Recording::start(
+            &self.store,
+            self.microphone.clone(),
+            self.microphone_name(),
+            self.computer,
+        );
+        if let Some(recording) = self.check(started) {
+            self.notice = None;
+            self.screen = Screen::Recording(Box::new(recording));
+            tx.wake_after(record::BAR);
+        }
+    }
+
+    fn stop_recording(&mut self) {
+        if let Screen::Recording(recording) = std::mem::replace(&mut self.screen, Screen::Home) {
+            self.notice = recording.finish(&self.store);
+            self.refresh();
+        }
+    }
+
+    fn microphone_name(&self) -> String {
+        let chosen = |m: &&Microphone| match &self.microphone {
+            Some(name) => m.name == *name,
+            None => m.default,
+        };
+        self.microphones
+            .iter()
+            .find(chosen)
+            .map_or("Microfone padrão".into(), |m| m.description.clone())
+    }
+
+    /// Now, after the ones already asked for, or once the model is here.
+    fn transcribe(&mut self, id: &str) {
+        if !self.queue.iter().any(|q| q == id) {
+            self.queue.push_back(id.to_owned());
+        }
+        self.needs_model = !self.has_model;
+        self.next_transcription();
+    }
+
+    fn next_transcription(&mut self) {
+        if self.transcribing.is_some() || !self.has_model {
+            return;
+        }
+        let Some(id) = self.queue.pop_front() else {
+            return;
+        };
+        let Some(dir) = self.item(&id).map(|i| i.dir.clone()) else {
+            return;
+        };
+        let model = self.store.default_model();
+        let job = Job::start(self.wake.clone(), move |control| {
+            transcribe(&model, &dir, control)
+        });
+        self.transcribing = self.check(job).map(|job| (id, job));
+    }
+
+    fn cancel_transcription(&mut self, id: &str) {
+        self.queue.retain(|q| q != id);
+        if self.queue.is_empty() && self.installing.is_none() {
+            self.needs_model = false;
+        }
+        if let Some((running, job)) = &self.transcribing
+            && running == id
+        {
+            job.cancel();
+        }
+    }
+
+    fn install_model(&mut self, from: Option<PathBuf>) {
+        let to = self.store.default_model();
+        let job = Job::start(self.wake.clone(), move |control| match from {
+            Some(from) => model::import(&model::NANO, &from, &to, control),
+            None => model::download(&model::NANO, &to, control),
+        });
+        self.installing = self.check(job);
+    }
+
+    fn open(&mut self, id: &str) {
+        let Some(item) = self.item(id) else { return };
+        let reader = Reader::open(item);
+        if let Some((reader, problem)) = self.check(reader) {
+            self.notice = problem;
+            self.menu = None;
+            self.screen = Screen::Reader(Box::new(reader));
+        }
+    }
+
+    fn go_home(&mut self) {
+        self.menu = None;
+        self.screen = Screen::Home;
+        self.refresh();
+    }
+
+    fn reader(&mut self) -> Option<&mut Reader> {
+        match &mut self.screen {
+            Screen::Reader(reader) => Some(reader),
+            _ => None,
+        }
+    }
+
+    fn recording(&mut self) -> Option<&mut Recording> {
+        match &mut self.screen {
+            Screen::Recording(recording) => Some(recording),
+            _ => None,
+        }
+    }
+
+    fn export(&mut self, format: Format, tx: &mut Tx) {
+        self.menu = None;
+        let Some(reader) = self.reader() else { return };
+        let content = export::export(
+            format,
+            &reader.title,
+            &reader.transcript.passages,
+            &reader.summary(),
+        );
+        let mut options = FileDialogOptions::new().filter(format.label(), &[format.extension()]);
+        options.title = format!("Exportar como {}", format.label());
+        options.file_name = Some(export::file_name(&reader.title, format));
+        tx.save_file(options, move |s: &mut State, answer, _| match answer {
+            Ok(Some(path)) => {
+                let saved = crate::transcript::write_whole(&path, content.as_bytes());
+                if s.check(saved).is_some() {
+                    s.notice = Some(format!("Exportado para {}", path.display()));
+                }
+            }
+            Ok(None) => {}
+            Err(e) => s.notice = Some(format!("Não deu para escolher onde salvar: {e}")),
+        });
+    }
+
+    /// Whatever finished or moved since the last look. True when it shows.
+    fn poll(&mut self, tx: &mut Tx) -> bool {
+        let mut changed = false;
+        if let Some(found) = self.finding.as_ref().and_then(Job::poll) {
+            self.finding = None;
+            self.microphones = self.check(found).unwrap_or_default();
+            changed = true;
+        }
+        if let Some((_, job)) = &self.transcribing {
+            changed = true; // its percentage woke us
+            if let Some(result) = job.poll() {
+                self.transcribing = None;
+                self.check(result);
+                self.refresh();
+                self.next_transcription();
+            }
+        }
+        if let Some(job) = &self.installing {
+            changed = true;
+            if let Some(result) = job.poll() {
+                self.installing = None;
+                self.check(result);
+                self.has_model = self.store.default_model().exists();
+                self.needs_model &= !self.has_model;
+                self.next_transcription();
+            }
+        }
+        match &mut self.screen {
+            Screen::Home => {}
+            Screen::Recording(recording) => {
+                changed = true;
+                if recording.advance() {
+                    tx.instant();
+                    tx.wake_after(record::BAR);
+                } else {
+                    self.stop_recording();
+                }
+            }
+            Screen::Reader(reader) => {
+                if reader.advance(tx) {
+                    changed = true;
+                    tx.wake_after(reader::TICK);
+                }
+            }
+        }
+        changed
+    }
+
+    /// Stops what must not be cut in the middle.
+    fn close(&mut self) {
+        self.stop_recording();
+        if let Some((_, job)) = &self.transcribing {
+            job.cancel();
+        }
+    }
+}
+
+fn transcribe(model: &Path, dir: &Path, control: &Control) -> Result<Outcome> {
+    let tracks: Vec<Track> = Track::ALL
+        .into_iter()
+        .filter(|t| store::samples(dir, *t) > 0)
+        .collect();
+    if tracks.is_empty() {
+        return Err(anyhow!("Essa gravação não tem áudio."));
+    }
+    let mut engine = Engine::open(model, 0)?;
+    for (i, track) in tracks.iter().enumerate() {
+        let mut progress = |p: crate::engine::Progress| {
+            let part = p.done_ms as f64 / p.total_ms.max(1) as f64;
+            control.progress((i as f64 + part) / tracks.len() as f64);
+        };
+        if engine.transcribe(dir, *track, &mut progress, &|| control.cancelled())?
+            == Outcome::Cancelled
+        {
+            return Ok(Outcome::Cancelled);
+        }
+    }
+    Ok(Outcome::Done)
+}
+
+fn on_key(s: &mut State, key: &KeyEvent, tx: &mut Tx) -> bool {
+    if tx.text_focused() {
+        return false;
+    }
+    let find = key.is_command('f');
+    match &mut s.screen {
+        Screen::Reader(reader) => match &key.key {
+            _ if find => tx.focus("query", false),
+            Key::Text(t) if t == " " => reader.toggle(tx),
+            Key::Left => reader.skip(-10_000),
+            Key::Right => reader.skip(10_000),
+            Key::Escape => s.go_home(),
+            _ => return false,
+        },
+        Screen::Home if find => home::open_filter(s, tx),
+        _ => return false,
+    }
+    true
+}
+
+/// Window buttons, drawn by us because the title bar is part of the design.
+fn window_controls(color: rune::Color, divider: rune::Color) -> El {
+    row()
+        .gap(6.0)
+        .pl(18.0)
+        .items_center()
+        .border_sides([0.0, 0.0, 0.0, 1.0], divider)
+        .child(
+            icon_button("minimize", "Minimizar", MINIMIZE, 18.0, color)
+                .on_press(|_: &mut State, tx: &mut Tx| tx.minimize()),
+        )
+        .child(
+            icon_button("maximize", "Maximizar", MAXIMIZE, 18.0, color)
+                .on_press(|_: &mut State, tx: &mut Tx| tx.toggle_maximized()),
+        )
+        .child(
+            icon_button("close", "Fechar", CLOSE, 18.0, color)
+                .on_press(|_: &mut State, tx: &mut Tx| tx.close_window()),
+        )
+}
+
+fn notice(message: &str) -> El {
+    row()
+        .key("notice")
+        .role("status")
+        .w_full()
+        .px(48.0)
+        .py(8.0)
+        .gap(16.0)
+        .items_center()
+        .fill(ink())
+        .child(
+            text(message)
+                .font(body(14.0, 500.0).lh(20.0))
+                .color(white())
+                .wrap()
+                .grow(1.0),
+        )
+        .child(
+            icon_button("notice-close", "Fechar aviso", CLOSE, 16.0, white())
+                .on_press(|s: &mut State| s.notice = None),
+        )
+}
+
+/// A list under the element keyed `anchor`; a click outside or Esc closes it.
+fn menu(anchor: &str, width: f32, items: impl IntoIterator<Item = El>) -> El {
+    col()
+        .key("menu")
+        .role("menu")
+        .w(width)
+        .py(6.0)
+        .fill(white())
+        .border(1.0, ink())
+        .anchored(anchor, rune::Side::Bottom, rune::Align::End, 6.0)
+        .modal(true, |s: &mut State| s.menu = None)
+        .children(items)
+}
+
+fn menu_item(key: &str, label: &str, chosen: bool) -> El {
+    pressable(
+        row().w_full().h(40.0).px(14.0).gap(10.0).items_center(),
+        key,
+        label,
+    )
+    .role("menuitem")
+    .hover(ink().alpha(0.08))
+    .child(
+        text(label)
+            .font(body(14.0, if chosen { 700.0 } else { 500.0 }))
+            .color(ink())
+            .truncate()
+            .grow(1.0),
+    )
+    .child(if chosen {
+        icon(CHECK, 16.0).color(accent())
+    } else {
+        rune::el()
+    })
+}
+
+fn view(s: &State, cx: &mut Cx<State>) -> El {
+    let screen = match &s.screen {
+        Screen::Home => home::view(s, cx),
+        Screen::Recording(recording) => record::view(recording, cx),
+        Screen::Reader(reader) => reader::view(s, reader, cx),
+    };
+    let dark = matches!(s.screen, Screen::Recording(_));
+    let mut root = col()
+        .w_full()
+        .h_full()
+        .fill(if dark { ink() } else { white() });
+    if let Some(message) = &s.notice {
+        root = root.child(notice(message));
+    }
+    root.child(screen)
+}
+
+const FONTS: &[&[u8]] = &[
+    include_bytes!("../../assets/AdwaitaSans-Regular.ttf"),
+    include_bytes!("../../../src/assets/fonts/JetBrainsMono-Medium.ttf"),
+];
+
+#[cfg(debug_assertions)]
+use demo::SCENES;
+#[cfg(not(debug_assertions))]
+const SCENES: &[(&str, fn(&mut State))] = &[];
+
+/// Runs until the window closes.
+pub fn run(store: Store) -> Result<()> {
+    let spec = AppSpec::<State> {
+        min_size: Some((960.0, 640.0)),
+        scenes: SCENES,
+        fonts: FONTS,
+        families: ("Adwaita Sans", "JetBrains Mono"),
+        setup: Some(|s, wake| {
+            s.wake = wake;
+            if s.microphones.is_empty() {
+                s.find_microphones();
+            }
+        }),
+        poll: Some(|s, _, tx| s.poll(tx)),
+        on_key: Some(on_key),
+        ..AppSpec::without_init("Tipiti", (1280.0, 800.0), view)
+    };
+    spec.with_state(State::new(store))
+        .app_id("app.tipiti")
+        .titlebar(Titlebar::new(74.0).own_frame(true).controls(false))
+        .tab_visits_controls(true)
+        .on_close(|s: &mut State, _| s.close())
+        .try_run()
+        .map_err(|e| anyhow!(e))
+}

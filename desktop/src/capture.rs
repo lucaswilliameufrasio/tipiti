@@ -2,7 +2,7 @@
 //!
 //! One thread runs the PipeWire loop and only copies audio out; another writes
 //! to disk, so a slow disk never makes PipeWire drop sound.
-use crate::store::{SAMPLE_RATE, Track};
+use crate::store::{SAMPLE_RATE, Track, free_bytes};
 use crate::writer::TrackWriter;
 use anyhow::{Context, Result, anyhow, bail};
 use pipewire as pw;
@@ -15,7 +15,7 @@ use std::fs::File;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -45,6 +45,40 @@ enum Message {
 
 struct Quit;
 
+/// Recording time: the wall clock without the pauses.
+struct Clock {
+    started: Instant,
+    pauses: Mutex<(Duration, Option<Instant>)>,
+}
+
+impl Clock {
+    fn new() -> Self {
+        Self {
+            started: Instant::now(),
+            pauses: Mutex::default(),
+        }
+    }
+
+    /// The time so far, and whether it is stopped.
+    fn read(&self) -> (Duration, bool) {
+        let pauses = self.pauses.lock().unwrap_or_else(|e| e.into_inner());
+        let until = pauses.1.unwrap_or_else(Instant::now);
+        (
+            until.duration_since(self.started).saturating_sub(pauses.0),
+            pauses.1.is_some(),
+        )
+    }
+
+    fn pause(&self, on: bool) {
+        let mut pauses = self.pauses.lock().unwrap_or_else(|e| e.into_inner());
+        match (on, pauses.1) {
+            (true, None) => pauses.1 = Some(Instant::now()),
+            (false, Some(since)) => *pauses = (pauses.0 + since.elapsed(), None),
+            _ => {}
+        }
+    }
+}
+
 /// Peak level of each track, 0 to 1, for the meters.
 #[derive(Default)]
 struct Levels([AtomicU32; 2]);
@@ -63,7 +97,7 @@ pub struct Recorder {
     writer: JoinHandle<Result<Summary>>,
     levels: Arc<Levels>,
     alive: Arc<AtomicBool>,
-    started: Instant,
+    clock: Arc<Clock>,
 }
 
 impl Recorder {
@@ -76,15 +110,15 @@ impl Recorder {
         let (quit, quit_requests) = pw::channel::channel();
         let levels = Arc::new(Levels::default());
         let alive = Arc::new(AtomicBool::new(true));
-        let started = Instant::now();
+        let clock = Arc::new(Clock::new());
 
         let capture = {
-            let (levels, tracks) = (levels.clone(), options.clone());
+            let (levels, tracks, clock) = (levels.clone(), options.clone(), clock.clone());
             std::thread::Builder::new()
                 .name("tipiti-capture".into())
                 .spawn(move || {
                     if let Err(error) =
-                        run_loop(tracks, messages, levels, quit_requests, started, &ready)
+                        run_loop(tracks, messages, levels, quit_requests, clock, &ready)
                     {
                         // Nobody listens once the loop has started; run_loop reports through `messages` then.
                         let _ = ready.send(Err(error));
@@ -105,10 +139,11 @@ impl Recorder {
             .filter(|t| *t == Track::Mic || options.system)
             .collect();
         let (dir, quitter, alive_flag) = (dir.to_owned(), quit.clone(), alive.clone());
+        let writer_clock = clock.clone();
         let writer = std::thread::Builder::new()
             .name("tipiti-writer".into())
             .spawn(move || {
-                let result = write_loop(&dir, &tracks, &inbox, started);
+                let result = write_loop(&dir, &tracks, &inbox, &writer_clock);
                 alive_flag.store(false, Ordering::Release);
                 let _ = quitter.send(Quit);
                 // Keep the file when writing failed: the list shows it as interrupted.
@@ -124,12 +159,21 @@ impl Recorder {
             writer,
             levels,
             alive,
-            started,
+            clock,
         })
     }
 
     pub fn elapsed(&self) -> Duration {
-        self.started.elapsed()
+        self.clock.read().0
+    }
+
+    /// Sound during a pause is thrown away and takes no time in the recording.
+    pub fn pause(&self, on: bool) {
+        self.clock.pause(on);
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.clock.read().1
     }
 
     /// False once recording ended by itself (disk full, PipeWire gone).
@@ -157,7 +201,7 @@ fn write_loop(
     dir: &Path,
     tracks: &[Track],
     inbox: &mpsc::Receiver<Message>,
-    started: Instant,
+    clock: &Clock,
 ) -> Result<Summary> {
     let mut writers: Vec<(Track, TrackWriter)> = tracks
         .iter()
@@ -185,7 +229,7 @@ fn write_loop(
         if last_tick.elapsed() >= TICK {
             last_tick = Instant::now();
             for (_, writer) in &mut writers {
-                writer.tick(started.elapsed())?;
+                writer.tick(clock.read().0)?;
             }
         }
         if last_space.elapsed() >= Duration::from_secs(10) {
@@ -213,20 +257,7 @@ fn write_loop(
     })
 }
 
-fn free_bytes(dir: &Path) -> Result<u64> {
-    use std::os::unix::ffi::OsStrExt;
-    let path = std::ffi::CString::new(dir.as_os_str().as_bytes())?;
-    // SAFETY: zeroed statvfs is a valid out parameter; the path is NUL-terminated.
-    unsafe {
-        let mut stat = std::mem::zeroed::<libc::statvfs>();
-        if libc::statvfs(path.as_ptr(), &mut stat) != 0 {
-            return Err(std::io::Error::last_os_error().into());
-        }
-        Ok(stat.f_bavail as u64 * stat.f_frsize as u64)
-    }
-}
-
-fn connect() -> Result<(pw::main_loop::MainLoopRc, pw::core::CoreRc)> {
+pub(crate) fn connect() -> Result<(pw::main_loop::MainLoopRc, pw::core::CoreRc)> {
     pw::init();
     let mainloop = pw::main_loop::MainLoopRc::new(None)?;
     let context = pw::context::ContextRc::new(&mainloop, None)?;
@@ -241,7 +272,7 @@ fn run_loop(
     messages: mpsc::Sender<Message>,
     levels: Arc<Levels>,
     quit: pw::channel::Receiver<Quit>,
-    started: Instant,
+    clock: Arc<Clock>,
     ready: &mpsc::Sender<Result<()>>,
 ) -> Result<()> {
     let (mainloop, core) = connect()?;
@@ -296,7 +327,7 @@ fn run_loop(
                 }
             })
             .process({
-                let (messages, levels) = (messages.clone(), levels.clone());
+                let (messages, levels, clock) = (messages.clone(), levels.clone(), clock.clone());
                 move |stream, _| {
                     while let Some(mut buffer) = stream.dequeue_buffer() {
                         let Some(data) = buffer.datas_mut().first_mut() else {
@@ -308,7 +339,8 @@ fn run_loop(
                         else {
                             continue;
                         };
-                        if pcm.is_empty() {
+                        let (elapsed, paused) = clock.read();
+                        if pcm.is_empty() || paused {
                             continue;
                         }
                         let peak = pcm
@@ -323,8 +355,7 @@ fn run_loop(
                         if peak > f32::from_bits(level.load(Ordering::Relaxed)) {
                             level.store(peak.to_bits(), Ordering::Relaxed);
                         }
-                        let _ =
-                            messages.send(Message::Audio(track, pcm.to_vec(), started.elapsed()));
+                        let _ = messages.send(Message::Audio(track, pcm.to_vec(), elapsed));
                     }
                 }
             })
@@ -353,7 +384,7 @@ fn target(props: &mut pw::properties::PropertiesBox, name: Option<&str>) {
 }
 
 /// 16 kHz mono s16le, what the engine reads. PipeWire resamples and mixes down.
-fn format_pod() -> Result<Vec<u8>> {
+pub(crate) fn format_pod() -> Result<Vec<u8>> {
     let mut info = spa::param::audio::AudioInfoRaw::new();
     info.set_format(spa::param::audio::AudioFormat::S16LE);
     info.set_rate(SAMPLE_RATE as u32);
@@ -458,4 +489,26 @@ pub fn microphones() -> Result<Vec<Microphone>> {
         mic.default = Some(&mic.name) == default.as_ref();
     }
     Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_clock_leaves_pauses_out() {
+        let clock = Clock::new();
+        clock.pause(true);
+        clock.pause(true);
+        let (at, paused) = clock.read();
+        std::thread::sleep(Duration::from_millis(30));
+        assert_eq!(clock.read(), (at, true));
+        assert!(paused);
+        clock.pause(false);
+        let (after, paused) = clock.read();
+        assert!(
+            !paused && after - at < Duration::from_millis(20),
+            "{after:?} {at:?}"
+        );
+    }
 }
