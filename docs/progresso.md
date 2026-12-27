@@ -28,9 +28,12 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
 - ✅ Sobrevive ao processo morto: `kill -9` no meio da gravação deixou 83,8 s em `mic-0000.pcm`; o app
   reabre mostrando "Gravação interrompida — áudio salvo", e esse áudio foi transcrito.
 - ✅ Parar pelo botão fecha os arquivos e remove o `recording.lock`.
-- 🟡 **90 min com a tela bloqueada:** o código não tem limite de duração (arquivos de 5 min, para só
-  com menos de 64 MiB livres), mas a gravação mais longa feita no emulador foi de ~1,5 min.
-  O teste de 90 min num celular está pendente.
+- ✅ **90 min com a tela bloqueada:** no POCO F5 Pro, no cabo, uma gravação começou em 2026-12-25 às
+  20:14:50 e só foi parada às 16:40:04 do dia seguinte. O áudio salvo tem 20:25:14, igual ao tempo de
+  relógio, então nada se perdeu. Nos primeiros 90 min, em 46 checagens, o processo foi o mesmo, a tela
+  ficou bloqueada e o microfone não foi silenciado. A permissão era "Apenas esta vez".
+- 🟡 **Mais de 6 h fora do cabo:** o wake lock de `RecorderService` vence em 6 h e não é renovado. No
+  cabo a gravação seguiu além disso; na bateria, não foi testado e pode falhar.
 - ✅ **Captação real do microfone:** no POCO F5 Pro, uma gravação de 95 s foi salva com sinal normal
   (RMS 2252 nos primeiros 41 s; no emulador o áudio vinha zerado).
 
@@ -86,7 +89,6 @@ depurável para receber a palestra de 15 min do Maringoni.
 
 - RAM em aparelhos de 4 GB ou menos, bateria fora do carregador, e se fabricantes que matam apps em
   segundo plano respeitam o foreground service por muito tempo e com a tela bloqueada.
-- Gravação de 90 min contínua.
 - Qualidade numa sala de aula gravada pelo celular de um aluno. Palestras reais já foram avaliadas
   ([motor.md](motor.md#áudio-real-de-palestra-2026-12-24)), sem WER por falta de referência.
 - Acessibilidade: o NitroUI 0.8 não expõe rótulos para leitor de tela.
@@ -103,6 +105,6 @@ depurável para receber a palestra de 15 min do Maringoni.
 
 ## Próximos passos
 
-- Teste num Android físico: 90 min com a tela bloqueada, transcrição medida (tempo, bateria, temperatura).
+- Teste num Android físico: gravação longa na bateria, e transcrição de uma aula de 90 min medida (tempo, bateria, temperatura).
 - Linux desktop sobre o mesmo motor.
 - Realçar o termo buscado dentro do trecho (hoje a busca filtra os trechos, mas não marca a palavra).
