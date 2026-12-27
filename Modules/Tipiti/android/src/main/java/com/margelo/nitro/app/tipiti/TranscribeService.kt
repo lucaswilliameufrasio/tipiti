@@ -64,7 +64,7 @@ class TranscribeService : Service() {
       this, 2, Intent(this, TranscribeService::class.java).setAction(ACTION_CANCEL), PendingIntent.FLAG_IMMUTABLE,
     )
     return Notification.Builder(this, CHANNEL)
-      .setSmallIcon(android.R.drawable.stat_notify_sync)
+      .setSmallIcon(com.margelo.nitroui.runtime.R.drawable.tipiti_notification)
       .setContentTitle("Transcrevendo no aparelho")
       .setContentText("$percent% — o áudio fica guardado mesmo se parar")
       .setProgress(100, percent, false)

@@ -54,6 +54,10 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
 - ✅ Arrastar ou tocar na barra do player leva o áudio até o ponto, parado ou tocando; −10 s e +10 s
   fazem o ajuste fino. Conferido no emulador (Android 15) com uma gravação fictícia de 30 min. A barra
   fica afastada das bordas porque começar o arraste ali acionava o gesto de voltar do Android.
+- ✅ O texto acompanha o áudio: rola só quando o trecho que toca sai da tela, para de seguir quando a
+  pessoa rola com o dedo e volta com "Ir para o trecho". Conferido no emulador com uma palestra de 15 min,
+  junto com busca, correção e transcrição ao vivo.
+- ✅ Relógio e bateria legíveis com o telefone em tema claro.
 - ✅ Corrigir (toque longo): salvo em `edits.json`, marcado como "corrigido", reversível.
 - ✅ Buscar sem acento ("reflexao" acha "reflexão").
 - ✅ Exportar TXT, Markdown e SRT pela folha de compartilhamento do Android (`FileProvider`).

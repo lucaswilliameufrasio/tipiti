@@ -1,3 +1,5 @@
+<img src="docs/marca/tipiti.svg" alt="Logo do Tipiti: losangos de palha trançada na forma comprida do cesto" width="96">
+
 # Tipiti
 
 Tipiti grava uma aula, palestra ou reunião presencial no celular e transcreve o áudio em português
@@ -14,11 +16,11 @@ Prints do APK release rodando no emulador Android, com uma palestra de licença 
 
 | Início | Gravando | Transcrevendo |
 |---|---|---|
-| ![Tela inicial com duas gravações transcritas e o botão Gravar](docs/prints/inicio.png) | ![Tela de gravação com cronômetro, tempo que ainda cabe no aparelho e o botão Parar e salvar](docs/prints/gravando.png) | ![Transcrição em andamento: barra de progresso, parte 4 de 9 e o texto já pronto logo abaixo](docs/prints/transcrevendo.png) |
+| ![Tela inicial com duas gravações transcritas e o botão Gravar](docs/prints/inicio.png) | ![Tela de gravação com cronômetro, tempo que ainda cabe no aparelho e o botão Parar e salvar](docs/prints/gravando.png) | ![Transcrição em andamento: barra de progresso, parte atual e o texto já pronto logo abaixo](docs/prints/transcrevendo.png) |
 
 | Leitura | Modelo | Licenças |
 |---|---|---|
-| ![Leitura com marcação de tempo por trecho; o trecho que está tocando aparece destacado e o player embaixo](docs/prints/leitura.png) | ![Tela do modelo de fala: modelo pronto e verificado pelo SHA-256](docs/prints/modelo.png) | ![Tela Sobre e licenças com o texto da licença MIT do transcribe.cpp aberto](docs/prints/licencas.png) |
+| ![Leitura com marcação de tempo por trecho; o trecho que está tocando aparece destacado e o player com barra de arrastar embaixo](docs/prints/leitura.png) | ![Tela do modelo de fala: modelo pronto e verificado pelo SHA-256](docs/prints/modelo.png) | ![Tela Sobre e licenças com o texto da licença MIT do transcribe.cpp aberto](docs/prints/licencas.png) |
 
 ## Para que serve
 
@@ -36,7 +38,8 @@ o áudio de uma sala de aula ou reunião é de outras pessoas também. O Tipiti 
   fechado ou morto pelo sistema (perde no máximo alguns segundos);
 - a transcrição roda depois, no aparelho, com progresso, e pode ser cancelada e retomada de onde
   parou; uma falha nunca apaga o áudio;
-- cada palavra tem tempo, então tocar num trecho toca o áudio daquele ponto;
+- cada palavra tem tempo: tocar num trecho toca o áudio daquele ponto, e arrastar a barra do áudio
+  leva o texto junto;
 - antes da primeira gravação o app lembra de pedir consentimento a quem vai ser gravado.
 
 ## Por que esse nome

@@ -94,7 +94,7 @@ export function IconButton(props: { icon: any; onPress: () => void; size?: numbe
 }
 
 /** Screen with its own header (the native bar is hidden). */
-export function Screen(props: { title?: string; onBack?: () => void; right?: ReactNode; children: ReactNode; footer?: ReactNode }) {
+export function Screen(props: { title?: string; logo?: any; onBack?: () => void; right?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   const insets = useSafeAreaInsets()
   // Keeps the footer (player, save button) above the open keyboard.
   const keyboard = useKeyboardInset()
@@ -111,6 +111,7 @@ export function Screen(props: { title?: string; onBack?: () => void; right?: Rea
         }}
       >
         {props.onBack !== undefined && <IconButton icon={back} onPress={props.onBack} size={44} />}
+        {props.logo !== undefined && <Image image={props.logo} layout={{ width: 18, height: 34 }} style={{ tintColor: color.accent }} />}
         <View layout={{ flex: 1 }}>
           {props.title !== undefined && (
             <Text fontSize={type.heading} fontWeight="semibold" color={color.text} numberOfLines={2}>

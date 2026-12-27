@@ -62,7 +62,7 @@ class RecorderService : Service() {
       this, 1, Intent(this, RecorderService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
     )
     val notification: Notification = Notification.Builder(this, CHANNEL)
-      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+      .setSmallIcon(com.margelo.nitroui.runtime.R.drawable.tipiti_notification)
       .setContentTitle("Gravando")
       .setContentText("O Tipiti está gravando o microfone. Toque para abrir.")
       .setOngoing(true)

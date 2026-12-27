@@ -10,6 +10,7 @@ import { listRecordings, native, readSettings, usePoll } from '../native'
 import { color, space, type } from '../theme'
 import { Button, Card, IconButton, Mono, Notice, Screen } from '../ui'
 import mic from '../assets/icons/mic.svg'
+import logo from '../assets/icons/logo.svg'
 import info from '../assets/icons/info.svg'
 
 export function Home() {
@@ -56,6 +57,7 @@ export function Home() {
   return (
     <Screen
       title="Tipiti"
+      logo={logo}
       right={<IconButton icon={info} onPress={() => navigation.push('About', undefined)} size={44} />}
       footer={footer}
     >

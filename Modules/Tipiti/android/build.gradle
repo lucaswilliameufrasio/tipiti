@@ -4,6 +4,7 @@ android {
   sourceSets {
     main {
       jniLibs.srcDirs += [new File(buildscript.sourceFile.parentFile, "jniLibs")]
+      res.srcDirs += [new File(buildscript.sourceFile.parentFile, "res")]
     }
   }
 }

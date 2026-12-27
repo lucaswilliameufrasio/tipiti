@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { cuesOf, fileName, toMarkdown, toSrt, toTxt } from './export'
+import { needsScroll } from './follow'
 import { clock, duration, megabytes, recordableMs, reflow, timer } from './format'
 import { defaultTitle, newRecordingId, parseMeta, statusLabel, summarize, type RecordingFiles } from './recordings'
 import { fold, search } from './search'
@@ -194,6 +195,21 @@ describe('seek', () => {
     expect(skip(4_000, -10_000, 60_000)).toBe(0)
     expect(skip(55_000, 10_000, 60_000)).toBe(60_000)
     expect(skip(20_000, 10_000, 60_000)).toBe(30_000)
+  })
+})
+
+describe('follow', () => {
+  const list = { top: 200, bottom: 800 }
+  test('scrolls only when the passage is not readable on screen', () => {
+    expect(needsScroll({ top: 300, bottom: 400 }, list)).toBe(false)
+    expect(needsScroll({ top: 750, bottom: 850 }, list)).toBe(true)
+    expect(needsScroll({ top: 150, bottom: 260 }, list)).toBe(true)
+    expect(needsScroll({ top: 900, bottom: 990 }, list)).toBe(true)
+    expect(needsScroll(undefined, list)).toBe(true)
+  })
+
+  test('a passage taller than the list only needs its start on screen', () => {
+    expect(needsScroll({ top: 200, bottom: 1100 }, list)).toBe(false)
   })
 })
 
