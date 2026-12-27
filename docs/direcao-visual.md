@@ -38,7 +38,7 @@ fizeram três direções cada, a partir do mesmo pedido e com pesquisa própria.
 Referências: Apostrophe (foco no trecho atual), oTranscribe (texto e áudio juntos), Audacity (medidores)
 e Decibels (cursor de reprodução).
 
-**Interface: GPUI Kit (recomendado).** O NitroUI não atende Linux. A tela de gravação, com duas ondas
+**Interface: em decisão entre Rune e GPUI Kit.** O NitroUI não atende Linux. A tela de gravação, com duas ondas
 de 390 barras a 20 quadros por segundo, foi feita em quatro frameworks e medida duas vezes num KWin
 virtual com GPU, com a máquina ocupada (diferenças pequenas não significam nada):
 
@@ -49,7 +49,16 @@ virtual com GPU, com a máquina ocupada (diferenças pequenas não significam na
 | Slint 1.19 | 4,2 a 4,4% | 77 a 120 MB | 22 MB | GPLv3 ou licença gratuita que exige crédito ao Slint |
 | Iced 0.14 | 1,9% | 113 a 162 MB | 16 MB | sem AccessKit (leitor de tela) nas dependências |
 
-O Rune foi medido antes, com outra tela: desempenho parecido, mas sem versão lançada.
+O Rune (commit `3458ffb`) foi feito depois na mesma tela e medido contra o GPUI Kit em três rodadas
+alternadas, também com a máquina ocupada:
+
+| | CPU | Memória (PSS) | Executável | Pacotes no `Cargo.lock` |
+|---|---|---|---|---|
+| Rune | 2,8 a 3,0% | 119 a 129 MB | 54 MB | 100 |
+| GPUI Kit 1.1 | 2,4 a 2,5% | 120 a 125 MB | 36 MB | 805 |
+
+O Rune acertou o negrito com a fonte variável do sistema e ajusta o espaço entre letras. Ainda não tem
+versão lançada: é preciso fixar um commit. O leitor de tela não foi testado em nenhum dos dois.
 
 **Fontes:** o GPUI ignora o peso de fontes variáveis (testado com a Adwaita Sans). O app precisa levar
 arquivos de peso fixo; com eles, 600 e 800 saíram certos.
