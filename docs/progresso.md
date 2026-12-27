@@ -68,8 +68,16 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
 - ✅ Licenças do transcribe.cpp, ggml, miniz, Silero VAD, JetBrains Mono e dos pesos (Apache 2.0) na
   tela Sobre, com o texto completo.
 - ✅ Sem diálogos do navegador ou do sistema para confirmar: apagar gravação e apagar modelo são inline.
-- ⬜ **Linux desktop** (microfone + monitor do PipeWire como faixas separadas): não começado. O motor
-  em C já compila e roda no desktop e é a base prevista.
+- 🟡 **Linux desktop** (`desktop/`, Rust): grava e transcreve pelo terminal; ainda sem janela.
+  - ✅ Microfone e som do computador em duas faixas com a mesma duração. Com aparelhos virtuais, uma
+    fala tocada no segundo 18 saiu no segundo 18, e a leitura juntou as duas faixas em ordem.
+  - ✅ `kill -9` no meio deixa o áudio salvo e a gravação aparece como interrompida.
+  - ✅ Transcrição cancelada e continuada: texto idêntico, bloco a bloco, ao do motor anterior.
+    15 min em cerca de 50 s neste PC (depois de 1 bloco já pronto).
+  - ✅ Os trechos saem idênticos aos do código do Android numa palestra de 15 min (65 trechos).
+  - ⬜ Chamada real, microfone de verdade, gravação de horas e troca de aparelho no meio.
+  - ⬜ Com caixa de som em vez de fone, o microfone também ouve os outros e a fala pode sair repetida.
+  - ⬜ O motor é compilado para o processador deste PC; o pacote precisa servir a máquinas mais antigas.
 - ⬜ iOS: o módulo nativo responde "ainda não funciona no iOS".
 
 ## Num celular de verdade (2026-12-25)
@@ -106,5 +114,5 @@ depurável para receber a palestra de 15 min do Maringoni.
 ## Próximos passos
 
 - Teste num Android físico: gravação longa na bateria, e transcrição de uma aula de 90 min medida (tempo, bateria, temperatura).
-- Linux desktop sobre o mesmo motor.
+- Janela do Linux (GPUI Kit), depois pacote.
 - Realçar o termo buscado dentro do trecho (hoje a busca filtra os trechos, mas não marca a palavra).

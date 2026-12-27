@@ -19,6 +19,21 @@ não só em `src/theme.ts`.
 
 Nenhuma usa fundo creme, bege, papel ou pastel.
 
+## Linux
+
+**Estado: mistura pedida pelo usuário em 2026-12-27, aguardando confirmação do desenho.** Dois modelos
+fizeram três direções cada, a partir do mesmo pedido e com pesquisa própria. A mistura usa a "Margem"
+(painel laranja com o desenho do tipiti, busca ao lado do texto) sem serifa, e a tela de gravação da
+"Mesa de som" nas mesmas cores ([fonte](direcoes/linux.html)).
+
+![Início, gravação e leitura no Linux](direcoes/linux.png)
+
+Referências: Apostrophe (foco no trecho atual), oTranscribe (texto e áudio juntos), Audacity (medidores)
+e Decibels (cursor de reprodução).
+
+**Interface: GPUI Kit.** O NitroUI não atende Linux. O Rune foi comparado e tem desempenho parecido, mas
+não tem versão lançada; sua vantagem era dividir a base com o iOS, que segue no NitroUI.
+
 ## Regras que valem para qualquer direção
 
 - Tipografia: sans do sistema para texto; JetBrains Mono (OFL) para tempo, contadores e tamanhos.

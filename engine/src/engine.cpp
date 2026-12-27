@@ -14,7 +14,7 @@
 #include "plan.hpp"
 #include "transcribe.h"
 
-#define TIPITI_ENGINE_VERSION "0.1.0"
+#define TIPITI_ENGINE_VERSION "0.1.1"
 
 struct tp_engine {
     transcribe_session * session = nullptr;
@@ -71,40 +71,81 @@ bool abort_trampoline(void * user) {
     return ctx->opts->should_abort != nullptr && ctx->opts->should_abort(ctx->opts->user_data) != 0;
 }
 
+// True when every frame of [t0, t1] ms is digital silence. No microphone gives
+// that; it means a muted track or a computer that was playing nothing.
+bool is_silent(const std::vector<float> & energy, int64_t t0_ms, int64_t t1_ms) {
+    const size_t first = static_cast<size_t>(std::max<int64_t>(0, t0_ms) / 10);
+    const size_t last  = std::min(energy.size(), static_cast<size_t>(std::max<int64_t>(0, t1_ms) / 10 + 1));
+    for (size_t f = first; f < last; ++f) {
+        if (energy[f] > 1e-9f) {
+            return false;
+        }
+    }
+    return first < last;
+}
+
 // Collects the session result into the block JSON, shifting times by offset.
-std::string block_json(transcribe_session * s, int index, int64_t start_ms, int64_t end_ms, const char * status) {
+// The model sometimes makes up a phrase over silence: those words are dropped.
+std::string block_json(transcribe_session * s, const std::vector<float> & energy, int index, int64_t start_ms, int64_t end_ms,
+                       const char * status) {
     using tipiti::json_escape;
-    std::string out = "{\"version\":1,\"index\":" + std::to_string(index) + ",\"startMs\":" + std::to_string(start_ms) +
-                      ",\"endMs\":" + std::to_string(end_ms) + ",\"status\":\"" + status + "\",\"text\":\"" +
-                      json_escape(transcribe_full_text(s)) + "\",\"segments\":[";
-    const int n_seg = transcribe_n_segments(s);
+    std::string all_text;
+    bool        any_dropped = false;
+    std::string segments;
+    const int   n_seg = transcribe_n_segments(s);
     for (int i = 0; i < n_seg; ++i) {
         transcribe_segment seg;
         transcribe_segment_init(&seg);
         if (transcribe_get_segment(s, i, &seg) != TRANSCRIBE_OK) {
             continue;
         }
-        if (i > 0) {
-            out += ",";
-        }
-        out += "{\"t0\":" + std::to_string(seg.t0_ms + start_ms) + ",\"t1\":" + std::to_string(seg.t1_ms + start_ms) +
-               ",\"text\":\"" + json_escape(seg.text != nullptr ? seg.text : "") + "\",\"words\":[";
+        std::string text = seg.text != nullptr ? seg.text : "";
+        std::string kept;
+        std::string words;
+        int         dropped = 0;
         for (int w = 0; w < seg.n_words; ++w) {
             transcribe_word word;
             transcribe_word_init(&word);
             if (transcribe_get_word(s, seg.first_word + w, &word) != TRANSCRIBE_OK) {
                 continue;
             }
-            if (w > 0) {
-                out += ",";
+            const std::string word_text = word.text != nullptr ? word.text : "";
+            if (is_silent(energy, word.t0_ms + start_ms, word.t1_ms + start_ms)) {
+                ++dropped;
+                continue;
             }
-            out += "[" + std::to_string(word.t0_ms + start_ms) + "," + std::to_string(word.t1_ms + start_ms) + ",\"" +
-                   json_escape(word.text != nullptr ? word.text : "") + "\"]";
+            if (!words.empty()) {
+                words += ",";
+            }
+            words += "[" + std::to_string(word.t0_ms + start_ms) + "," + std::to_string(word.t1_ms + start_ms) + ",\"" +
+                     json_escape(word_text) + "\"]";
+            const size_t begin = word_text.find_first_not_of(' ');
+            if (begin != std::string::npos) {
+                kept += (kept.empty() ? "" : " ") + word_text.substr(begin);
+            }
         }
-        out += "]}";
+        if (dropped > 0) {
+            text = kept;
+        } else if (seg.n_words == 0 && is_silent(energy, seg.t0_ms + start_ms, seg.t1_ms + start_ms)) {
+            text.clear();
+        }
+        if (dropped > 0 && words.empty()) {
+            continue;
+        }
+        if (!segments.empty()) {
+            segments += ",";
+        }
+        segments += "{\"t0\":" + std::to_string(seg.t0_ms + start_ms) + ",\"t1\":" + std::to_string(seg.t1_ms + start_ms) +
+                    ",\"text\":\"" + json_escape(text) + "\",\"words\":[" + words + "]}";
+        all_text += (all_text.empty() || text.empty() ? "" : " ") + text;
+        any_dropped = any_dropped || dropped > 0;
     }
-    out += "]}\n";
-    return out;
+    if (!any_dropped) {
+        all_text = transcribe_full_text(s);
+    }
+    return "{\"version\":1,\"index\":" + std::to_string(index) + ",\"startMs\":" + std::to_string(start_ms) +
+           ",\"endMs\":" + std::to_string(end_ms) + ",\"status\":\"" + status + "\",\"text\":\"" + json_escape(all_text) +
+           "\",\"segments\":[" + segments + "]}\n";
 }
 
 std::string empty_block_json(int index, int64_t start_ms, int64_t end_ms) {
@@ -208,7 +249,9 @@ tp_status tp_engine_transcribe(tp_engine * e, const char * recording_dir, const 
     const auto        blocks    = tipiti::plan_blocks(energy, reader.total_samples(), pp);
     const std::string plan_text = tipiti::plan_to_text(blocks, reader.total_samples());
 
-    const std::string out_dir = dir + "/transcript";
+    // "mic" keeps the original folder; any other track gets its own.
+    const std::string track   = opts.track;
+    const std::string out_dir = dir + "/transcript" + (track == "mic" ? "" : "-" + track);
     if (!ensure_dir(out_dir)) {
         set_err(err, err_len, "não foi possível criar " + out_dir);
         return TP_ERR_IO;
@@ -300,9 +343,9 @@ tp_status tp_engine_transcribe(tp_engine * e, const char * recording_dir, const 
                 break;
             }
             if (st == TRANSCRIBE_OK) {
-                json = block_json(e->session, i, start_ms, end_ms, "ok");
+                json = block_json(e->session, energy, i, start_ms, end_ms, "ok");
             } else if (st == TRANSCRIBE_ERR_OUTPUT_TRUNCATED) {
-                json = block_json(e->session, i, start_ms, end_ms, "truncated");
+                json = block_json(e->session, energy, i, start_ms, end_ms, "truncated");
             } else {
                 set_err(err, err_len, std::string("falha na transcrição do bloco ") + std::to_string(i) + ": " +
                                           transcribe_status_string(st));

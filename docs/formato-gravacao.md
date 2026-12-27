@@ -17,6 +17,19 @@ recordings/20261224-220547-bcal/
   edits.json            correções do usuário: {"<id do trecho>": "texto"}
 ```
 
+No Linux a pasta fica em `$XDG_DATA_HOME/tipiti/recordings/` (ou `$TIPITI_HOME/recordings/`) e pode
+ter uma segunda faixa, o som do computador:
+
+```
+  sys-0000.pcm          mesmo formato e mesma duração de mic-NNNN.pcm
+  transcript-sys/       plan.txt, engine.json e blocos dessa faixa
+```
+
+- A amostra N das duas faixas é o mesmo instante. Se um aparelho começa tarde, trava ou não manda
+  nada, o tempo que falta vira silêncio.
+- A leitura junta os trechos das duas faixas por ordem de início: `mic` é "Eu", `sys` é "Os outros".
+- Quem grava mantém uma trava (`flock`) em `recording.lock`; sem ela, a gravação foi interrompida.
+
 ## Áudio
 
 - O serviço de gravação (`RecorderService`, foreground service do tipo `microphone`) grava em
@@ -40,6 +53,8 @@ recordings/20261224-220547-bcal/
   `t0`, `t1`, `text` e `words: [[t0, t1, "palavra"], …]`, com tempos em ms desde o início da gravação.
 - Cada bloco é escrito num arquivo temporário, `fsync` e `rename`. Cancelar ou matar o processo
   perde só o bloco em decodificação; continuar pula os blocos prontos.
+- Palavras que o modelo coloca sobre silêncio digital são descartadas (motor 0.1.1): ele às vezes
+  inventa uma frase ali, e a faixa do computador fica muda boa parte de uma chamada.
 - O motor nunca escreve nos arquivos `.pcm`.
 
 ## Correções

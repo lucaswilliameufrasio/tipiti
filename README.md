@@ -67,6 +67,16 @@ bun run check                              # lint, typecheck, testes, licenças
 JAVA_HOME=… ANDROID_HOME=… bun run android --build-only --release
 ```
 
+Linux (em construção, só terminal; precisa de Rust, CMake, Clang e dos headers do PipeWire):
+
+```sh
+cd desktop
+cargo run --release -- microfones
+cargo run --release -- gravar                # microfone + som do computador, até Ctrl+C
+cargo run --release -- transcrever <id> --modelo modelo.gguf
+cargo run --release -- ler <id>
+```
+
 Motor no desktop (testes da camada C e CLI de bancada): ver [docs/motor.md](docs/motor.md).
 
 Validação é local; não há CI hospedado.

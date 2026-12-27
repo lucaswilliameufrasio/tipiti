@@ -1,0 +1,14 @@
+{
+  "stack": "rust",
+  "command": [
+    "cargo",
+    "new",
+    "desktop",
+    "--vcs",
+    "none",
+    "--lib",
+    "--name",
+    "tipiti-desktop"
+  ],
+  "created": "2026-12-27"
+}

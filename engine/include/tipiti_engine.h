@@ -37,7 +37,7 @@ typedef void (*tp_progress_cb)(void * user_data, int64_t done_ms, int64_t total_
 typedef int (*tp_abort_cb)(void * user_data); /* non-zero aborts */
 
 typedef struct {
-    const char *   track;       /* "mic" by default */
+    const char *   track;       /* "mic" by default; others write to transcript-<track>/ */
     const char *   language;    /* "pt" by default; NULL keeps "pt" */
     int            block_ms;    /* target block length; 0 = 60000 */
     tp_progress_cb on_progress; /* optional */
