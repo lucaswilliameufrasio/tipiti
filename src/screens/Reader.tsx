@@ -6,14 +6,17 @@ import { EXPORT_MIME, fileName, toMarkdown, toSrt, toTxt, type ExportFormat } fr
 import { clock, dateTime, duration } from '../domain/format'
 import { PHASE_LABEL } from '../domain/recordings'
 import { search } from '../domain/search'
+import { skip } from '../domain/seek'
 import { passageAt, type Passage } from '../domain/transcript'
 import { deleteRecording, getRecording, native, readTranscript, usePoll } from '../native'
 import { color, font, radius, space, TOUCH, type } from '../theme'
-import { Button, IconButton, Mono, Notice, ProgressBar, Screen, useLongPress, useTap } from '../ui'
+import { Button, IconButton, Mono, Notice, ProgressBar, Screen, SeekBar, SkipButton, useLongPress, useTap } from '../ui'
 import play from '../assets/icons/play.svg'
 import pause from '../assets/icons/pause.svg'
 import share from '../assets/icons/share.svg'
 import trash from '../assets/icons/trash.svg'
+
+const SKIP_MS = 10_000
 
 const Row = memo(function Row(props: {
   passage: Passage
@@ -72,7 +75,16 @@ export function Reader({ route }: { route: RouteOf<'Reader'> }) {
 
   const running = mine && job.state === 'running'
   const playingHere = player.recordingId === id && player.playing
-  const current = playingHere ? passageAt(transcript.passages, player.positionMs) : -1
+  // Where a drag left the player: the start of the next play when paused, and
+  // while playing only until the next poll brings the real position.
+  const [cue, setCue] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    if (player.playing) {
+      setCue(undefined)
+    }
+  }, [player])
+  const position = cue ?? (player.recordingId === id ? player.positionMs : 0)
+  const current = playingHere || cue !== undefined ? passageAt(transcript.passages, position) : -1
 
   const matches = useMemo(() => search(transcript.passages, query), [transcript, query])
   const shown = useMemo(() => {
@@ -83,15 +95,25 @@ export function Reader({ route }: { route: RouteOf<'Reader'> }) {
     return transcript.passages.map((p, i) => ({ p, i })).filter((x) => set.has(x.i))
   }, [transcript, matches, query])
 
-  const onPlay = useCallback((p: Passage) => native.play(id, p.t0), [id])
+  const onPlay = useCallback((p: Passage) => {
+    setCue(p.t0)
+    native.play(id, p.t0)
+  }, [id])
   const onEdit = useCallback((p: Passage) => navigation.push('Edit', { id, passageId: p.id }), [id, navigation])
 
   const togglePlay = () => {
     if (playingHere) {
       native.pause()
     } else {
-      const at = player.recordingId === id && player.positionMs < player.durationMs ? player.positionMs : 0
-      native.play(id, at)
+      native.play(id, position < (summary?.durationMs ?? 0) ? position : 0)
+    }
+  }
+
+  const seek = (ms: number) => {
+    setCue(ms)
+    const now = native.playerStatus()
+    if (now.playing && now.recordingId === id) {
+      native.play(id, ms)
     }
   }
 
@@ -127,16 +149,13 @@ export function Reader({ route }: { route: RouteOf<'Reader'> }) {
       style={{ background: color.canvas }}
     >
       <View layout={{ height: 1, marginHorizontal: -space.xl }} style={{ background: color.line }} />
-      <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.l, paddingTop: space.s }}>
-        <IconButton icon={playingHere ? pause : play} filled onPress={togglePlay} size={52} />
-        <View layout={{ flex: 1, gap: space.s }}>
-          <ProgressBar value={player.recordingId === id && player.durationMs > 0 ? player.positionMs / player.durationMs : 0} />
-          <View layout={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Mono>{clock(player.recordingId === id ? player.positionMs : 0)}</Mono>
-            <Mono>{clock(summary.durationMs)}</Mono>
-          </View>
+      <SeekBar positionMs={position} durationMs={summary.durationMs} onSeek={seek}>
+        <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
+          <SkipButton label="−10 s" onPress={() => seek(skip(position, -SKIP_MS, summary.durationMs))} />
+          <IconButton icon={playingHere ? pause : play} filled onPress={togglePlay} size={52} />
+          <SkipButton label="+10 s" onPress={() => seek(skip(position, SKIP_MS, summary.durationMs))} />
         </View>
-      </View>
+      </SeekBar>
     </View>
   )
 

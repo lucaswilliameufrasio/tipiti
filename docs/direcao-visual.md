@@ -19,6 +19,13 @@ não só em `src/theme.ts`.
 
 Nenhuma usa fundo creme, bege, papel ou pastel.
 
+## Logo
+
+**Estado: aguardando escolha do usuário.** Três propostas, com as cores da direção em uso
+([fonte](direcoes/logo.svg)). São desenhos; o app ainda usa o ícone padrão do Android.
+
+![Três propostas de logo no ícone, na notificação e no topo do app](direcoes/logo.png)
+
 ## Linux
 
 **Estado: mistura pedida pelo usuário em 2026-12-27, aguardando confirmação do desenho.** Dois modelos

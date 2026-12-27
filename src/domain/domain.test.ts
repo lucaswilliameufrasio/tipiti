@@ -3,6 +3,7 @@ import { cuesOf, fileName, toMarkdown, toSrt, toTxt } from './export'
 import { clock, duration, megabytes, recordableMs, reflow, timer } from './format'
 import { defaultTitle, newRecordingId, parseMeta, statusLabel, summarize, type RecordingFiles } from './recordings'
 import { fold, search } from './search'
+import { seekAt, skip } from './seek'
 import {
   applyEdit,
   buildTranscript,
@@ -178,6 +179,21 @@ describe('export', () => {
   test('safe file names', () => {
     expect(fileName('Aula 7 — séries de Taylor!', 'srt')).toBe('aula-7-series-de-taylor.srt')
     expect(fileName('///', 'txt')).toBe('transcricao.txt')
+  })
+})
+
+describe('seek', () => {
+  test('finger position to time, kept inside the recording', () => {
+    expect(seekAt(150, 300, 60_000)).toBe(30_000)
+    expect(seekAt(-20, 300, 60_000)).toBe(0)
+    expect(seekAt(420, 300, 60_000)).toBe(60_000)
+    expect(seekAt(10, 0, 60_000)).toBe(0)
+  })
+
+  test('skips stop at the start and at the end', () => {
+    expect(skip(4_000, -10_000, 60_000)).toBe(0)
+    expect(skip(55_000, 10_000, 60_000)).toBe(60_000)
+    expect(skip(20_000, 10_000, 60_000)).toBe(30_000)
   })
 })
 

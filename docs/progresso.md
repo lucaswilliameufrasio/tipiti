@@ -51,6 +51,9 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
 ### Leitura
 
 - ✅ Ler por trechos com marcação de tempo; tocar num trecho toca o áudio dali e destaca o trecho.
+- ✅ Arrastar ou tocar na barra do player leva o áudio até o ponto, parado ou tocando; −10 s e +10 s
+  fazem o ajuste fino. Conferido no emulador (Android 15) com uma gravação fictícia de 30 min. A barra
+  fica afastada das bordas porque começar o arraste ali acionava o gesto de voltar do Android.
 - ✅ Corrigir (toque longo): salvo em `edits.json`, marcado como "corrigido", reversível.
 - ✅ Buscar sem acento ("reflexao" acha "reflexão").
 - ✅ Exportar TXT, Markdown e SRT pela folha de compartilhamento do Android (`FileProvider`).

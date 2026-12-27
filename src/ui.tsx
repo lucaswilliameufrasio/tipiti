@@ -1,5 +1,5 @@
 // The app's own components, drawn from the tokens in theme.ts.
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   GestureRecognizerState,
   Image,
@@ -10,6 +10,8 @@ import {
   useKeyboardInset,
   useSafeAreaInsets,
 } from 'nitro-ui-renderer'
+import { clock } from './domain/format'
+import { seekAt } from './domain/seek'
 import { color, font, radius, space, TOUCH, type } from './theme'
 import back from './assets/icons/back.svg'
 
@@ -161,6 +163,68 @@ export function ProgressBar(props: { value: number }) {
   return (
     <View layout={{ height: 6 }} style={{ background: color.line, cornerRadius: 3 }}>
       <View layout={{ width: pct, height: 6 }} style={{ background: color.accent, cornerRadius: 3 }} />
+    </View>
+  )
+}
+
+const THUMB = 18
+// Keeps both ends of the bar clear of the back gesture at the screen edges.
+const EDGE = 20
+
+/**
+ * Player position with a handle. Touching or dragging anywhere on the bar moves
+ * the handle and the time; the audio only jumps when the finger lifts.
+ */
+export function SeekBar(props: { positionMs: number; durationMs: number; onSeek: (ms: number) => void; children: ReactNode }) {
+  const [drag, setDrag] = useState<number | undefined>(undefined)
+  const latest = useRef(props)
+  latest.current = props
+  const press = useMemo(() => {
+    const recognizer = new LongPressGestureRecognizer()
+    recognizer.minimumPressDuration = 0
+    recognizer.onLongPress = (r, view) => {
+      const at = seekAt(r.location(view).x - EDGE, view.getFrame().width - 2 * EDGE, latest.current.durationMs)
+      if (r.state === GestureRecognizerState.Began || r.state === GestureRecognizerState.Changed) {
+        setDrag(at)
+        return
+      }
+      setDrag(undefined)
+      if (r.state === GestureRecognizerState.Ended) {
+        latest.current.onSeek(at)
+      }
+    }
+    return recognizer
+  }, [])
+  const shown = Math.min(drag ?? props.positionMs, props.durationMs)
+  const pct = `${props.durationMs > 0 ? Math.round((shown / props.durationMs) * 1000) / 10 : 0}%` as const
+  return (
+    <View>
+      <View gestureRecognizers={[press]} layout={{ height: TOUCH, justifyContent: 'center', paddingHorizontal: EDGE }}>
+        <View layout={{ height: TOUCH, justifyContent: 'center' }}>
+          <View layout={{ height: 6 }} style={{ background: color.idleBar, cornerRadius: 3 }}>
+            <View layout={{ width: pct, height: 6 }} style={{ background: color.accent, cornerRadius: 3 }} />
+          </View>
+          <View
+            layout={{ position: 'absolute', left: pct, top: (TOUCH - THUMB) / 2, marginLeft: -THUMB / 2, width: THUMB, height: THUMB }}
+            style={{ background: color.accent, cornerRadius: THUMB / 2, scale: drag === undefined ? 1 : 1.4 }}
+          />
+        </View>
+      </View>
+      <View layout={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Mono color={drag === undefined ? color.muted : color.accentText}>{clock(shown)}</Mono>
+        {props.children}
+        <Mono>{clock(props.durationMs)}</Mono>
+      </View>
+    </View>
+  )
+}
+
+/** "−10 s" and "+10 s" beside the play button. */
+export function SkipButton(props: { label: string; onPress: () => void }) {
+  const tap = useTap(props.onPress)
+  return (
+    <View gestureRecognizers={[tap]} layout={{ minWidth: 60, height: TOUCH, alignItems: 'center', justifyContent: 'center' }}>
+      <Mono color={color.text}>{props.label}</Mono>
     </View>
   )
 }
