@@ -133,7 +133,9 @@ assinatura), mas não foi instalado em nenhum.
 
 No caminho, dois defeitos do código comum foram corrigidos: um toque se perdia quando a tela se redesenhava
 naquele instante (acontecia com o progresso na tela), e no iOS `navigation.replace` do NitroUI 0.8 voltava
-para o início. Essas mudanças ainda não foram conferidas no Android.
+para o início. Conferido também no emulador Android (API 35, APK release): lembrete, permissões, gravar,
+parar, abrir, voltar, toque longo para corrigir, arquivo de modelo recusado e 20 toques seguidos em
+Transcrever e Cancelar com o progresso correndo, sem perder nenhum.
 
 ## Não testado
 

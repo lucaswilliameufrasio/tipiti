@@ -19,5 +19,5 @@ for m in re.finditer(r"<node [^>]*>", x):
         print(re.search(r"bounds=\"([^\"]*)\"", n).group(1)); break
 ' "$want")"
 [ -n "$b" ] || { echo "não achei: $want" >&2; exit 1; }
-read -r x1 y1 x2 y2 < <(echo "$b" | tr -d '[]' | tr ',' ' ')
+read -r x1 y1 x2 y2 < <(echo "$b" | tr '[],' '   ')
 adb -s "$s" shell input tap $(( (x1+x2)/2 )) $(( (y1+y2)/2 ))

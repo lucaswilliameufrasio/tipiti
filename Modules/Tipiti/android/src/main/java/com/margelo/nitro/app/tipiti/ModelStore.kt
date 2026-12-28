@@ -31,8 +31,9 @@ object ModelStore {
     val model = Paths.model(context)
     if (model.exists()) {
       state = "ready"; downloaded = model.length(); total = model.length()
-    } else if (state != "error") {
-      state = "missing"; downloaded = partial(context).length()
+    } else {
+      if (state != "error") state = "missing"
+      downloaded = partial(context).length()
     }
   }
 
