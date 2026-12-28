@@ -1,5 +1,6 @@
 // Draws the Tipiti mark (straw lozenges in the long shape of the basket) and
-// writes every file that uses it. Run: bun scripts/gen-logo.ts
+// writes every file that uses it. The iOS images need rsvg-convert (librsvg).
+// Run: bun scripts/gen-logo.ts
 const HALF_W = 7.6
 const HALF_H = 7
 const STEP_X = 18 // between two lozenges of the same row
@@ -57,3 +58,33 @@ await Bun.write(`${root}/src/assets/icons/logo.svg`, svg('#ffffff', '36 20 36 68
 await Bun.write(`${res}/drawable/ic_launcher_foreground.xml`, vector('#141619', 108, 124))
 await Bun.write(`${res}/drawable/ic_splash.xml`, vector('#FF6A1A', 108, 124))
 await Bun.write(`${root}/Modules/Tipiti/android/res/drawable/tipiti_notification.xml`, vector('#FFFFFF', 24, 68))
+
+// iOS wants PNG, and an opaque one for the icon.
+const assets = `${root}/ios/NitroUI/Assets.xcassets`
+const info = { author: 'xcode', version: 1 }
+const json = (path: string, content: object) => Bun.write(`${assets}/${path}Contents.json`, `${JSON.stringify({ ...content, info }, null, 2)}\n`)
+const png = async (path: string, color: string, box: string, size: number, background = 'none') => {
+  const render = Bun.spawn(['rsvg-convert', '-w', String(size), '-b', background, '-o', `${assets}/${path}`], {
+    stdin: new Blob([svg(color, box, size)]),
+    stderr: 'inherit',
+  })
+  if ((await render.exited) !== 0) throw new Error(`rsvg-convert failed on ${path}`)
+}
+
+await json('', {})
+await json('AppIcon.appiconset/', { images: [{ filename: 'icon-1024.png', idiom: 'universal', platform: 'ios', size: '1024x1024' }] })
+await json('Splash.imageset/', {
+  images: [1, 2, 3].map((scale) => ({ filename: `splash@${scale}x.png`, idiom: 'universal', scale: `${scale}x` })),
+})
+await json('Canvas.colorset/', {
+  colors: [
+    {
+      color: { 'color-space': 'srgb', components: { red: '0x14', green: '0x16', blue: '0x19', alpha: '1.000' } },
+      idiom: 'universal',
+    },
+  ],
+})
+await png('AppIcon.appiconset/icon-1024.png', '#141619', '18 18 72 72', 1024, '#FF6A1A')
+for (const scale of [1, 2, 3]) {
+  await png(`Splash.imageset/splash@${scale}x.png`, '#FF6A1A', '18 18 72 72', 144 * scale)
+}

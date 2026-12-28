@@ -15,25 +15,38 @@ import { seekAt } from './domain/seek'
 import { color, font, radius, space, TOUCH, type } from './theme'
 import back from './assets/icons/back.svg'
 
+/** The last action, readable from a recognizer that outlives the render. */
+function useLatest<T>(value: T) {
+  const latest = useRef(value)
+  latest.current = value
+  return latest
+}
+
+/**
+ * The recognizer is the same for the life of the component: replacing it while
+ * a finger is down loses the tap, and screens that poll render all the time.
+ */
 export function useTap(action: (() => void) | undefined) {
+  const latest = useLatest(action)
   return useMemo(() => {
     const tap = new TapGestureRecognizer()
-    tap.onTap = () => action?.()
+    tap.onTap = () => latest.current?.()
     return tap
-  }, [action])
+  }, [latest])
 }
 
 export function useLongPress(action: (() => void) | undefined) {
+  const latest = useLatest(action)
   return useMemo(() => {
     const press = new LongPressGestureRecognizer()
     press.minimumPressDuration = 0.45
     press.onLongPress = (recognizer) => {
       if (recognizer.state === GestureRecognizerState.Began) {
-        action?.()
+        latest.current?.()
       }
     }
     return press
-  }, [action])
+  }, [latest])
 }
 
 type ButtonKind = 'primary' | 'secondary' | 'quiet' | 'danger'

@@ -46,6 +46,8 @@ let package = Package(
     .package(path: "../nitro-core")
   ],
   targets: [
+    // The C++ engine, built by scripts/build-engine-ios.sh.
+    .binaryTarget(name: "TipitiEngine", path: "ios-engine/TipitiEngine.xcframework"),
     .target(
       name: "\(name)Cxx",
       dependencies: nitroDependencies,
@@ -63,7 +65,7 @@ let package = Package(
     ),
     .target(
       name: name,
-      dependencies: [.target(name: "\(name)AppleCxx")] + nitroDependencies,
+      dependencies: [.target(name: "\(name)AppleCxx"), .target(name: "TipitiEngine")] + nitroDependencies,
       path: ".",
       exclude: excludes(in: ".", keeping: swiftSources),
       sources: swiftSources,
@@ -80,7 +82,8 @@ let package = Package(
           "-Xfrontend", "-clang-header-expose-module",
           "-Xfrontend", "NitroModules=NitroModules-Swift.h",
         ]),
-      ]
+      ],
+      linkerSettings: [.linkedFramework("Accelerate"), .linkedLibrary("c++")]
     ),
     .target(
       name: "\(name)SwiftBridge",

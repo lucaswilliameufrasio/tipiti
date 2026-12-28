@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 2026-12-24 (qualidade em palestras reais no fim do dia). Evidências amarradas ao commit `c65653e`
+Última atualização: 2026-12-28, com o iOS. O resto é de 2026-12-24 (qualidade em palestras reais no fim do dia). Evidências amarradas ao commit `c65653e`
 (`c65653eebbef7a88e897607b781759f3ecc7adf0`); o APK testado foi compilado desse código (depois dele
 só mudou documentação).
 
@@ -96,7 +96,7 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
   - ✅ Motor compilado para AVX2, não só para este PC, sem perder velocidade: 2 min de áudio em 4,7 s,
     contra 4,6 s da versão só para este processador. Sem AVX2, o app avisa em vez de fechar.
   - ⬜ Pacote para outras distribuições (o do Arch compila na máquina de quem instala).
-- ⬜ iOS: o módulo nativo responde "ainda não funciona no iOS".
+- 🟡 **iOS:** funciona no simulador; falta um iPhone de verdade ([abaixo](#ios-no-simulador-2026-12-28)).
 
 ## Num celular de verdade (2026-12-25)
 
@@ -110,6 +110,28 @@ depurável para receber a palestra de 15 min do Maringoni.
 - ✅ Buscar "cronico" acha "crônico"; tocar num trecho destaca e avança o tempo; corrigir marca
   "corrigido"; o TXT exportado leva a correção. Markdown e SRT não foram abertos ali.
 - ✅ O player ficava escondido atrás do teclado na busca; corrigido em `Screen` e conferido no aparelho.
+
+## iOS no simulador (2026-12-28)
+
+iPhone 17 com iOS 27, Xcode 27.3, build release. O app também compila para iPhone (arm64, 27 MB, sem
+assinatura), mas não foi instalado em nenhum.
+
+- ✅ Gravar: lembrete, permissão, cronômetro certo, 45 s com o app em segundo plano sem perder tempo, parar
+  e abrir. App morto no meio: 91 s salvos e a gravação aparece como interrompida.
+- ✅ Modelo: download real de 528 MB, pausa, app morto com 117 MB e retomada até o fim, SHA-256 conferido.
+  Importar pelo seletor de arquivos aceita o certo e recusa um arquivo cortado.
+- ✅ Transcrever: 2min30 em cerca de 9 s no Mac; texto igual ao do Linux, menos uma palavra (um nome
+  próprio). Cancelar e continuar não refaz o que está pronto. Com o app em segundo plano seguiu por 40 s,
+  mais devagar. Pico de 318 MB de memória, sem contar o arquivo do modelo mapeado.
+- ✅ Ouvir: tocar no trecho, arrastar a barra, −10 s, +10 s, pausa, fim do áudio e texto que acompanha.
+- ✅ Buscar, corrigir, exportar Markdown pela folha do iOS e apagar gravação e modelo.
+- ⬜ Num iPhone: voz real no microfone, tela bloqueada por muito tempo, ligação no meio da gravação,
+  fone, velocidade, memória, bateria e a transcrição em segundo plano (iOS 26 ou mais novo; antes disso o
+  iOS pausa e ela continua quando o app volta).
+
+No caminho, dois defeitos do código comum foram corrigidos: um toque se perdia quando a tela se redesenhava
+naquele instante (acontecia com o progresso na tela), e no iOS `navigation.replace` do NitroUI 0.8 voltava
+para o início. Essas mudanças ainda não foram conferidas no Android.
 
 ## Não testado
 
@@ -132,5 +154,5 @@ depurável para receber a palestra de 15 min do Maringoni.
 ## Próximos passos
 
 - Teste num Android físico: gravação longa na bateria, e transcrição de uma aula de 90 min medida (tempo, bateria, temperatura).
-- iOS.
+- Teste num iPhone: gravação longa bloqueada, ligação no meio e transcrição em segundo plano.
 - Realçar o termo buscado dentro do trecho (hoje a busca filtra os trechos, mas não marca a palavra).

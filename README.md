@@ -3,12 +3,13 @@
 # Tipiti
 
 Tipiti grava uma aula, palestra ou reunião e transcreve o áudio em português no próprio aparelho: no
-celular (Android) ou no computador (Linux), onde também grava o som das chamadas. Não tem conta, nuvem nem telemetria: a internet só é usada uma vez, para baixar
+celular (Android ou iPhone) ou no computador (Linux), onde também grava o som das chamadas. Não tem conta, nuvem nem telemetria: a internet só é usada uma vez, para baixar
 o modelo de fala.
 
 > Estado: MVP para Android, testado em emulador e num celular (POCO F5 Pro), e versão para Linux com
-> pacote para Arch, testada com som simulado e ainda sem chamada real. Não está em nenhuma loja, e o
-> iOS não foi implementado. Veja [docs/progresso.md](docs/progresso.md).
+> pacote para Arch, testada com som simulado e ainda sem chamada real. A versão para iOS funciona no
+> simulador e ainda não rodou num iPhone. Não está em nenhuma loja. Veja
+> [docs/progresso.md](docs/progresso.md).
 
 ## Como é
 
@@ -22,6 +23,12 @@ Prints do APK release rodando no emulador Android, com uma palestra de licença 
 | Leitura | Modelo | Licenças |
 |---|---|---|
 | ![Leitura com marcação de tempo por trecho; o trecho que está tocando aparece destacado e o player com barra de arrastar embaixo](docs/prints/leitura.png) | ![Tela do modelo de fala: modelo pronto e verificado pelo SHA-256](docs/prints/modelo.png) | ![Tela Sobre e licenças com o texto da licença MIT do transcribe.cpp aberto](docs/prints/licencas.png) |
+
+No iOS (simulador do iPhone 17, build release, mesmas palestras):
+
+| Início | Transcrevendo | Leitura |
+|---|---|---|
+| ![Tela inicial no iPhone com quatro gravações e o botão Gravar](docs/prints/ios-inicio.png) | ![Transcrição em andamento no iPhone, com a parte atual e o texto já pronto](docs/prints/ios-transcrevendo.png) | ![Leitura no iPhone com o trecho que está tocando destacado](docs/prints/ios-leitura.png) |
 
 No Linux, o microfone ("Eu") e o som do computador ("Os outros") ficam em faixas separadas. Prints do
 app com gravações fictícias:
@@ -45,8 +52,8 @@ app com gravações fictícias:
 Transcrever uma aula costuma exigir mandar o áudio para a nuvem, criar conta ou pagar por minuto, e
 o áudio de uma sala de aula ou reunião é de outras pessoas também. O Tipiti faz tudo no aparelho:
 
-- a gravação roda como serviço em primeiro plano, aparece na notificação e sobrevive ao app ser
-  fechado ou morto pelo sistema (perde no máximo alguns segundos);
+- a gravação continua com a tela bloqueada, e o áudio já gravado sobrevive ao app ser fechado ou
+  morto pelo sistema (perde no máximo alguns segundos);
 - a transcrição roda depois, no aparelho, com progresso, e pode ser cancelada e retomada de onde
   parou; uma falha nunca apaga o áudio;
 - cada palavra tem tempo: tocar num trecho toca o áudio daquele ponto, e arrastar a barra do áudio
@@ -63,7 +70,7 @@ separar o tucupi. O app faz algo parecido com o áudio: espreme a gravação e s
 - **App:** [NitroUI](https://github.com/margelo/nitro-ui) 0.8.0, criado com `create-nitro-ui`. Telas
   em `src/screens`, regras puras (trechos, busca, exportação, estados) em `src/domain` com testes.
 - **Módulo nativo** `Modules/Tipiti`: gravação, download e importação do modelo, transcrição em
-  segundo plano, player e compartilhamento (Kotlin). iOS ainda não implementado.
+  segundo plano, player e compartilhamento, em Kotlin (Android) e Swift (iOS).
 - **Linux** (`desktop/`): Rust com [Rune](https://github.com/anomalyco/rune) para as telas e PipeWire
   para o som. Mesmo motor, mesmo formato de gravação e mesmas regras de texto do celular.
 - **Motor:** Cohere Transcribe 2 Nano (Q8_0, 528 MB, Apache 2.0) via
@@ -83,15 +90,10 @@ bun run check                              # lint, typecheck, testes, licenças
 JAVA_HOME=… ANDROID_HOME=… bun run android --build-only --release
 ```
 
-Instalar no Arch e derivados (precisa de Rust; compila neste computador):
-
-```sh
-cd packaging/arch && makepkg -si
-```
-
-O motor pede um processador com AVX2 (2013 em diante).
-
-Linux, desenvolvimento (precisa de Rust, CMake, Clang e dos headers do PipeWire):
+> Estado: MVP para Android, testado em emulador e num celular (POCO F5 Pro), e versão para Linux com
+> pacote para Arch, testada com som simulado e ainda sem chamada real. A versão para iOS funciona no
+> simulador e ainda não rodou num iPhone. Não está em nenhuma loja. Veja
+> [docs/progresso.md](docs/progresso.md).
 
 ```sh
 cd desktop

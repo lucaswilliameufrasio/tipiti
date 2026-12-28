@@ -23,6 +23,8 @@ cmake -S engine -B build/engine -G Ninja -DCMAKE_BUILD_TYPE=Release -DTIPITI_BUI
 ninja -C build/engine test_plan tipiti-engine && ./build/engine/test_plan
 # Android: libtipiti_jni.so para arm64-v8a e x86_64, em Modules/Tipiti/android/jniLibs/
 scripts/build-engine-android.sh
+# iOS (num Mac): TipitiEngine.xcframework em Modules/Tipiti/ios-engine/
+scripts/build-engine-ios.sh
 ```
 
 O `CMakeLists.txt` do transcribe.cpp usa `CMAKE_SOURCE_DIR` para achar os próprios headers; como
@@ -31,6 +33,10 @@ subprojeto isso falha, então `engine/CMakeLists.txt` acrescenta o include certo
 
 Android: NDK 27.0.12077973, `c++_static`, API 26, páginas de 16 KB. arm64 com
 `armv8.2-a+dotprod+fp16`; x86_64 com `TRANSCRIBE_X86_CONSERVATIVE=ON` (o emulador).
+
+iOS: biblioteca estática arm64 para iPhone e simulador, iOS 16, também `armv8.2-a+dotprod+fp16`. Isso
+pede iPhone 11 ou mais novo; nos anteriores o app grava e toca, e avisa que não transcreve. Só CPU,
+porque o iOS não deixa usar a GPU com o app em segundo plano.
 
 ## CLI de bancada
 

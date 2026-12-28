@@ -2,7 +2,6 @@ import type { StackNavigationProp } from 'nitro-ui-navigation'
 
 export type Routes = {
   Home: undefined
-  Consent: undefined
   /** Empty id starts a new recording. */
   Recording: { id: string }
   Reader: { id: string }

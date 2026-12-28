@@ -25,8 +25,9 @@ Nenhuma usa fundo creme, bege, papel ou pastel.
 forma comprida do tipiti ([as três propostas](direcoes/logo.png), [fonte](direcoes/logo.svg)).
 
 O desenho nasce em `scripts/gen-logo.ts`, que gera o [mestre em SVG](marca/tipiti.svg), o ícone do app
-(com versão de uma cor para ícones com tema), a tela de abertura, a notificação e o topo do início.
-Para mudar o logo, mude o script e rode `bun scripts/gen-logo.ts`. O ícone do iOS ainda não existe.
+(com versão de uma cor para ícones com tema), a tela de abertura, a notificação, o topo do início e, em PNG, o ícone e a
+abertura do iOS (precisa do `rsvg-convert`).
+Para mudar o logo, mude o script e rode `bun scripts/gen-logo.ts`.
 
 ## Linux
 

@@ -4,9 +4,11 @@ import { useNavigation } from 'nitro-ui-navigation'
 import type { Nav, RouteOf } from '../routes'
 import { duration, recordableMs, timer } from '../domain/format'
 import { defaultTitle, newRecordingId } from '../domain/recordings'
-import { createRecording, native, renameRecording, usePoll } from '../native'
+import { createRecording, native, readSettings, renameRecording, usePoll } from '../native'
 import { color, font, radius, space, type } from '../theme'
 import { Button, Mono, Notice, Screen, useTap } from '../ui'
+import { Consent } from './Consent'
+import { Reader } from './Reader'
 
 const BARS = 36
 
@@ -17,7 +19,22 @@ const BARS = 36
  */
 export function Recording({ route }: { route: RouteOf<'Recording'> }) {
   const navigation = useNavigation<Nav>()
-  const [id, setId] = useState(route.params.id)
+  const [agreed, setAgreed] = useState(() => route.params.id !== '' || readSettings().consentSeen === true)
+  const [saved, setSaved] = useState('')
+  // These steps swap content instead of using navigation.replace: on iOS,
+  // NitroUI 0.8 takes the removed screen for a "back" and closes the new one.
+  if (!agreed) {
+    return <Consent onAccept={() => setAgreed(true)} onBack={() => navigation.goBack()} />
+  }
+  if (saved !== '') {
+    return <Reader route={{ params: { id: saved } }} />
+  }
+  return <Recorder initialId={route.params.id} onOpen={setSaved} />
+}
+
+function Recorder(props: { initialId: string; onOpen: (id: string) => void }) {
+  const navigation = useNavigation<Nav>()
+  const [id, setId] = useState(props.initialId)
   const [title, setTitle] = useState('')
   const [error, setError] = useState('')
   const levels = useRef<number[]>(Array(BARS).fill(0))
@@ -34,7 +51,7 @@ export function Recording({ route }: { route: RouteOf<'Recording'> }) {
       if (permission !== 'granted') {
         setError(
           permission === 'blocked'
-            ? 'O microfone está bloqueado para o Tipiti. Libere em Configurações > Apps > Tipiti > Permissões.'
+            ? 'O microfone está bloqueado para o Tipiti. Libere nas configurações do aparelho, na página do Tipiti.'
             : 'Sem permissão de microfone não dá para gravar.',
         )
         return
@@ -146,7 +163,7 @@ export function Recording({ route }: { route: RouteOf<'Recording'> }) {
               label="Abrir e transcrever"
               onPress={() => {
                 saveTitle()
-                navigation.replace('Reader', { id })
+                props.onOpen(id)
               }}
             />
             <Button

@@ -1,7 +1,6 @@
 import { createStackNavigator, NavigationContainer } from 'nitro-ui-navigation'
 import type { Routes } from './routes'
 import { About } from './screens/About'
-import { Consent } from './screens/Consent'
 import { Edit } from './screens/Edit'
 import { Home } from './screens/Home'
 import { Model } from './screens/Model'
@@ -16,7 +15,6 @@ export function App() {
     <NavigationContainer>
       <Stack.Navigator initialRouteName="Home">
         <Stack.Screen name="Home" component={Home} options={bare} />
-        <Stack.Screen name="Consent" component={Consent} options={bare} />
         <Stack.Screen name="Recording" component={Recording} options={bare} />
         <Stack.Screen name="Reader" component={Reader} options={bare} />
         <Stack.Screen name="Edit" component={Edit} options={bare} />

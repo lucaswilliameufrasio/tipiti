@@ -1,7 +1,8 @@
 # Formato de uma gravação
 
 Cada gravação é uma pasta em `filesDir/recordings/<id>/` (armazenamento privado do app; não vai
-para backup, `allowBackup=false`). O id tem a forma `AAAAMMDD-HHMMSS-xxxx` e só aceita
+para backup, `allowBackup=false`). No iOS é `Application Support/tipiti/recordings/<id>/`, também fora
+do backup. O id tem a forma `AAAAMMDD-HHMMSS-xxxx` e só aceita
 `[A-Za-z0-9_-]{1,64}`; o lado nativo recusa qualquer caminho fora de `filesDir`.
 
 ```

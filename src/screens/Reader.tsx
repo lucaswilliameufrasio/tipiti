@@ -289,7 +289,7 @@ export function Reader({ route }: { route: RouteOf<'Reader'> }) {
           <ProgressBar value={progress} />
           <Mono>{`${duration(job.doneMs)} de ${duration(job.totalMs)} · parte ${job.blocksDone} de ${job.blocksTotal}`}</Mono>
           <Text fontSize={type.small} color={color.muted} lineHeight={19}>
-            Pode bloquear a tela. Cancelar não apaga nada: depois continua de onde parou.
+            Pode sair do app: se o sistema pausar, ela continua quando você voltar. Cancelar não apaga nada.
           </Text>
           <Button label="Cancelar" onPress={() => native.cancelTranscription()} />
         </View>

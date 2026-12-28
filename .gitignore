@@ -12,4 +12,7 @@ android/**/.cxx/
 
 # Built by scripts/build-engine-android.sh
 Modules/Tipiti/android/jniLibs/
+
+# Built by scripts/build-engine-ios.sh
+Modules/Tipiti/ios-engine/
 build/

@@ -24,10 +24,8 @@ export function Model() {
     setImporting(true)
     setImportError('')
     try {
-      const ok = await native.importModel(MODEL.sha256)
-      if (!ok && native.modelStatus().state !== 'ready') {
-        setImportError(native.modelStatus().error)
-      }
+      // A refused file is reported by modelStatus(), shown above.
+      await native.importModel(MODEL.sha256)
     } catch (e) {
       setImportError((e as Error).message)
     } finally {

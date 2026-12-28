@@ -6,7 +6,7 @@ import type { Nav } from '../routes'
 import { duration, dateTime, megabytes } from '../domain/format'
 import { MODEL } from '../domain/model'
 import { statusLabel, type RecordingSummary } from '../domain/recordings'
-import { listRecordings, native, readSettings, usePoll } from '../native'
+import { listRecordings, native, usePoll } from '../native'
 import { color, space, type } from '../theme'
 import { Button, Card, IconButton, Mono, Notice, Screen } from '../ui'
 import mic from '../assets/icons/mic.svg'
@@ -37,8 +37,6 @@ export function Home() {
   const record = useCallback(() => {
     if (recorder.state === 'recording') {
       navigation.push('Recording', { id: recorder.recordingId })
-    } else if (!readSettings().consentSeen) {
-      navigation.push('Consent', undefined)
     } else {
       navigation.push('Recording', { id: '' })
     }
@@ -85,7 +83,7 @@ export function Home() {
                 Nenhuma gravação ainda
               </Text>
               <Text fontSize={type.label} color={color.muted} lineHeight={22}>
-                Toque em Gravar no começo da aula. Pode bloquear a tela: a gravação continua e aparece na notificação.
+                Toque em Gravar no começo da aula. Pode bloquear a tela: a gravação continua.
               </Text>
             </View>
           )}

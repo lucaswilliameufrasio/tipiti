@@ -1,6 +1,4 @@
 import { ScrollView, ScrollViewContent, Text, View } from 'nitro-ui-renderer'
-import { useNavigation } from 'nitro-ui-navigation'
-import type { Nav } from '../routes'
 import { writeSettings } from '../native'
 import { color, space, type } from '../theme'
 import { Button, Screen } from '../ui'
@@ -8,25 +6,24 @@ import { Button, Screen } from '../ui'
 const POINTS = [
   'Avise as pessoas antes de gravar e respeite quem não quiser ser gravado. Em aula, combine com o professor.',
   'Não grave conversas de que você não participa nem crianças sem autorização dos responsáveis.',
-  'Enquanto grava, o Tipiti mostra uma notificação fixa e o indicador de microfone do Android fica aceso.',
+  'Enquanto grava, o indicador de microfone do aparelho fica aceso. No Android há também uma notificação fixa.',
   'O áudio e o texto ficam só neste aparelho. O app não tem conta, nuvem nem telemetria.',
 ]
 
-/** Shown once, before the first recording. */
-export function Consent() {
-  const navigation = useNavigation<Nav>()
+/** Shown once, as the first step of the recording screen. */
+export function Consent(props: { onAccept: () => void; onBack: () => void }) {
   const accept = () => {
     writeSettings({ consentSeen: true })
-    navigation.replace('Recording', { id: '' })
+    props.onAccept()
   }
   return (
     <Screen
       title="Antes da primeira gravação"
-      onBack={() => navigation.goBack()}
+      onBack={props.onBack}
       footer={
         <View layout={{ padding: space.xl, gap: space.m }}>
           <Button kind="primary" label="Entendi, vou avisar antes de gravar" onPress={accept} />
-          <Button kind="quiet" label="Agora não" onPress={() => navigation.goBack()} />
+          <Button kind="quiet" label="Agora não" onPress={props.onBack} />
         </View>
       }
     >
