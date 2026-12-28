@@ -209,14 +209,19 @@ fn write_loop(
         .map(|t| (*t, TrackWriter::new(dir.to_owned(), *t)))
         .collect();
     let mut problems = Vec::new();
-    let mut last_tick = Instant::now();
+    let mut last_tick = None;
     let mut last_space = Instant::now();
     loop {
+        // Everything captured until this moment has been written. When the disk
+        // is slow it falls behind the clock, and what is missing is still in the
+        // queue: filling up to the clock would add that time twice.
+        let mut reached = None;
         match inbox.recv_timeout(TICK) {
             Ok(Message::Audio(track, pcm, elapsed)) => {
                 if let Some((_, writer)) = writers.iter_mut().find(|(t, _)| *t == track) {
                     writer.push(&pcm, elapsed)?;
                 }
+                reached = Some(elapsed);
             }
             Ok(Message::Problem(track, text)) => {
                 problems.push(match track {
@@ -224,13 +229,15 @@ fn write_loop(
                     None => text,
                 });
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Timeout) => reached = Some(clock.read().0),
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
-        if last_tick.elapsed() >= TICK {
-            last_tick = Instant::now();
+        if let Some(reached) = reached
+            && last_tick.is_none_or(|t: Instant| t.elapsed() >= TICK)
+        {
+            last_tick = Some(Instant::now());
             for (_, writer) in &mut writers {
-                writer.tick(clock.read().0)?;
+                writer.tick(reached)?;
             }
         }
         if last_space.elapsed() >= Duration::from_secs(10) {
@@ -330,16 +337,7 @@ fn run_loop(
             .process({
                 let (messages, levels, clock) = (messages.clone(), levels.clone(), clock.clone());
                 move |stream, _| {
-                    while let Some(mut buffer) = stream.dequeue_buffer() {
-                        let Some(data) = buffer.datas_mut().first_mut() else {
-                            continue;
-                        };
-                        let (offset, size) =
-                            (data.chunk().offset() as usize, data.chunk().size() as usize);
-                        let Some(pcm) = data.data().and_then(|d| d.get(offset..offset + size))
-                        else {
-                            continue;
-                        };
+                    while let Some((pcm, waited)) = take(stream) {
                         let (elapsed, paused) = clock.read();
                         if pcm.is_empty() || paused {
                             continue;
@@ -356,7 +354,8 @@ fn run_loop(
                         if peak > f32::from_bits(level.load(Ordering::Relaxed)) {
                             level.store(peak.to_bits(), Ordering::Relaxed);
                         }
-                        let _ = messages.send(Message::Audio(track, pcm.to_vec(), elapsed));
+                        let captured = elapsed.saturating_sub(waited);
+                        let _ = messages.send(Message::Audio(track, pcm, captured));
                     }
                 }
             })
@@ -376,6 +375,48 @@ fn run_loop(
     let _ = ready.send(Ok(()));
     mainloop.run();
     Ok(())
+}
+
+/// The next piece of sound and how long ago it was captured: when the computer
+/// is overloaded it waits here for its turn. The crate's safe buffer hides that time.
+fn take(stream: &pw::stream::Stream) -> Option<(Vec<u8>, Duration)> {
+    // SAFETY: null, or a buffer that stays valid and ours until it is queued back below.
+    let buffer = unsafe { stream.dequeue_raw_buffer() };
+    if buffer.is_null() {
+        return None;
+    }
+    // SAFETY: PipeWire fills these before handing the buffer over, and MAP_BUFFERS maps `data`.
+    let (captured, pcm) = unsafe {
+        let pcm = (*buffer).buffer.as_ref().and_then(|b| {
+            let data = b.datas.as_ref().filter(|_| b.n_datas > 0)?;
+            let chunk = data.chunk.as_ref()?;
+            let (offset, size) = (chunk.offset as usize, chunk.size as usize);
+            if data.data.is_null() {
+                return None;
+            }
+            let all = std::slice::from_raw_parts(data.data.cast::<u8>(), data.maxsize as usize);
+            Some(all.get(offset..offset + size)?.to_vec())
+        });
+        ((*buffer).time, pcm.unwrap_or_default())
+    };
+    // SAFETY: it came from this stream and nothing points into it any more.
+    unsafe { stream.queue_raw_buffer(buffer) };
+    let waited = match captured {
+        0 => Duration::ZERO,
+        at => monotonic().saturating_sub(Duration::from_nanos(at)),
+    };
+    Some((pcm, waited))
+}
+
+/// The clock PipeWire stamps buffers with, the same one behind `Instant`.
+fn monotonic() -> Duration {
+    let mut now = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: writes to the struct above.
+    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut now) };
+    Duration::new(now.tv_sec as u64, now.tv_nsec as u32)
 }
 
 fn target(props: &mut pw::properties::PropertiesBox, name: Option<&str>) {
@@ -511,6 +552,29 @@ pub fn devices() -> Result<Devices> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slow_disk_does_not_add_time() {
+        let tmp = tempfile::tempdir().unwrap();
+        let clock = Clock {
+            started: Instant::now() - Duration::from_secs(10),
+            pauses: Mutex::default(),
+        };
+        let (messages, inbox) = mpsc::channel();
+        // Ten seconds of both tracks waiting to be written.
+        for i in 1..=100 {
+            for track in Track::ALL {
+                let at = Duration::from_millis(i * 100);
+                messages
+                    .send(Message::Audio(track, vec![1; 3200], at))
+                    .unwrap();
+            }
+        }
+        drop(messages);
+        let summary = write_loop(tmp.path(), &Track::ALL, &inbox, &clock).unwrap();
+        assert_eq!(summary.duration, Duration::from_secs(10));
+        assert!(summary.filled.iter().all(|(_, d)| d.is_zero()));
+    }
 
     #[test]
     fn the_clock_leaves_pauses_out() {

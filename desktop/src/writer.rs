@@ -2,7 +2,8 @@
 //!
 //! Each track comes from its own device. A device can start late, stall or
 //! send nothing at all, so missing time is filled with silence: sample N of
-//! both tracks is always the same moment of the recording.
+//! both tracks is always the same moment of the recording. Audio that comes
+//! after its time was filled is left out, for the same reason.
 use crate::store::{SAMPLE_RATE, SEGMENT_SAMPLES, Track, segment_name};
 use anyhow::Result;
 use std::fs::File;
@@ -52,6 +53,10 @@ impl TrackWriter {
         let expected = end.saturating_sub(pcm.len() as u64 / 2);
         if expected > self.written + samples_in(TOLERANCE_MS) {
             self.silence(expected - self.written)?;
+        }
+        let ahead = self.written.saturating_sub(expected);
+        if ahead > samples_in(TOLERANCE_MS) {
+            return self.write(pcm.get(ahead as usize * 2..).unwrap_or_default());
         }
         self.write(pcm)
     }
@@ -150,6 +155,19 @@ mod tests {
         w.finish(samples_in(6000)).unwrap();
         assert_eq!(samples(tmp.path(), Track::Sys), samples_in(6000));
         assert_eq!(w.filled(), samples_in(6000 - 200));
+    }
+
+    #[test]
+    fn audio_that_comes_after_its_time_was_filled_does_not_push_the_rest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut w = TrackWriter::new(tmp.path().into(), Track::Mic);
+        w.tick(ms(5250)).unwrap(); // filled up to 5 s
+        let second = vec![1u8; 32_000];
+        for end in 1..=7 {
+            w.push(&second, ms(end * 1000)).unwrap();
+        }
+        assert_eq!(w.written(), samples_in(7000));
+        assert_eq!(w.filled(), samples_in(5000));
     }
 
     #[test]

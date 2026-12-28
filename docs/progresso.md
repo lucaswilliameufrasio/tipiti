@@ -93,7 +93,11 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
   - ✅ Transcrição cancelada e continuada: texto idêntico, bloco a bloco, ao do motor anterior.
     15 min em cerca de 50 s neste PC (depois de 1 bloco já pronto).
   - ✅ Os trechos saem idênticos aos do código do Android numa palestra de 15 min (65 trechos).
-  - ⬜ Chamada real, microfone de verdade e gravação de horas.
+  - ✅ Gravação de 4h22 com som simulado: faixas do mesmo tamanho e memória estável em 48 MB. Achou um
+    defeito: com o PC sem memória e o disco atrasado, entraram cerca de 2 min de silêncio a mais.
+  - ✅ Corrigido: com cada `fdatasync` atrasado em 4 s, 75 s de gravação davam 82,8 s; agora dão 74,8 s,
+    alinhados com a fonte do começo ao fim. A gravação de horas não foi repetida depois da correção.
+  - ⬜ Chamada real e microfone de verdade.
   - ⬜ Com caixa de som em vez de fone, o microfone também ouve os outros e a fala pode sair repetida.
   - ✅ Motor compilado para AVX2, não só para este PC, sem perder velocidade: 2 min de áudio em 4,7 s,
     contra 4,6 s da versão só para este processador. Sem AVX2, o app avisa em vez de fechar.
