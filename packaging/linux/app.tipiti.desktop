@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tipiti
+GenericName=Gravador e transcritor
+Comment=Grava o microfone e o som do computador e transcreve sem internet
+Exec=tipiti
+Icon=app.tipiti
+Terminal=false
+Categories=AudioVideo;Audio;Recorder;
+Keywords=gravar;transcrever;reunião;aula;chamada;legenda;
+StartupWMClass=app.tipiti

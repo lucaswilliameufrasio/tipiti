@@ -110,7 +110,7 @@ fn pauses_and_renames_while_recording() {
 /// A real recording folder with two passages.
 fn recorded() -> (tempfile::TempDir, Runtime<State>) {
     let tmp = tempfile::tempdir().unwrap();
-    let store = Store::new(tmp.path().into());
+    let store = Store::new(tmp.path().join("tipiti"));
     let (_, dir) = store.create(Some("Aula".into())).unwrap();
     fs::write(dir.join(segment_name(Track::Mic, 0)), vec![0; 32_000 * 20]).unwrap();
     let out = dir.join("transcript");
@@ -187,4 +187,16 @@ fn searches_the_text_and_walks_through_the_results() {
     assert!(shows(&rt, "4 de 4 ocorrências"));
     click(&mut rt, "button", "Limpar busca");
     assert!(!shows(&rt, "ocorrências"));
+}
+
+#[test]
+fn a_recording_goes_to_the_trash_only_after_a_yes() {
+    let (_tmp, mut rt) = recorded();
+    click(&mut rt, "button", "Mandar para a lixeira: Aula");
+    let dir = rt.state.items[0].dir.clone();
+    click(&mut rt, "button", "Cancelar");
+    assert!(dir.exists() && shows(&rt, "Abrir: Aula"));
+    click(&mut rt, "button", "Mandar para a lixeira: Aula");
+    click(&mut rt, "button", "Mandar");
+    assert!(!dir.exists() && shows(&rt, "Nenhuma gravação ainda"));
 }

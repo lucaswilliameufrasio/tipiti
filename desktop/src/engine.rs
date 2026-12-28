@@ -58,6 +58,21 @@ pub enum Outcome {
     Cancelled,
 }
 
+/// The engine is built for AVX2; without it the first block would crash.
+fn check_processor() -> Result<()> {
+    #[cfg(target_arch = "x86_64")]
+    if !(is_x86_feature_detected!("avx2")
+        && is_x86_feature_detected!("fma")
+        && is_x86_feature_detected!("f16c")
+        && is_x86_feature_detected!("bmi2"))
+    {
+        return Err(anyhow!(
+            "O processador deste computador é antigo demais para transcrever (falta AVX2). A gravação está salva."
+        ));
+    }
+    Ok(())
+}
+
 pub struct Engine(*mut TpEngine);
 
 // The engine has no thread affinity; `&mut self` keeps it to one at a time.
@@ -106,6 +121,7 @@ fn message(buffer: &[c_char]) -> anyhow::Error {
 impl Engine {
     /// `threads` 0 lets the runtime choose.
     pub fn open(model: &Path, threads: i32) -> Result<Self> {
+        check_processor()?;
         let path = c_path(model)?;
         let mut err = [0 as c_char; 512];
         let mut engine = ptr::null_mut();

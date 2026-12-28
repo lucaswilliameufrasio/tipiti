@@ -36,6 +36,7 @@ line_icon!(DOWN, "M6 9l6 6 6-6");
 line_icon!(CHECK, "M4 12l6 6L20 6");
 line_icon!(EXPORT, "M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6");
 line_icon!(PENCIL, "M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4");
+line_icon!(TRASH, "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5");
 line_icon!(PAUSE, "M8 5v14M16 5v14");
 line_icon!(PLAY, "M7 4l13 8-13 8z");
 line_icon!(SOUND, "M2 9h4l5-4v14l-5-4H2zM15 9q3 3 0 6M18 5q7 7 0 14");

@@ -58,14 +58,14 @@ impl Reader {
         }
     }
 
-    #[cfg(debug_assertions)]
+    #[cfg(any(test, debug_assertions))]
     pub fn at(&mut self, ms: i64, playing: bool) {
         self.position_ms = ms;
         self.playing = playing;
         self.current = passage_at(&self.transcript.passages, ms);
     }
 
-    #[cfg(debug_assertions)]
+    #[cfg(any(test, debug_assertions))]
     pub fn look_for(&mut self, query: &str, hit: usize) {
         self.query = TextEdit::new(query);
         self.matches = search::search(&self.transcript.passages, query);

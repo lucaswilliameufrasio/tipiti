@@ -1,0 +1,45 @@
+# Maintainer: Lucas Eufrasio
+# Builds from this checkout: cd packaging/arch && makepkg -si
+pkgname=tipiti
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Grava o microfone e o som do computador e transcreve em português, sem internet'
+arch=('x86_64')
+url='https://github.com/lucaswilliameufrasio/tipiti'
+license=('MIT')
+depends=('fontconfig' 'gcc-libs' 'glibc' 'libpipewire' 'libxkbcommon' 'vulkan-icd-loader' 'wayland')
+optdepends=('xdg-desktop-portal: escolher onde salvar e qual arquivo abrir'
+            'libxkbcommon-x11: janela no X11')
+# Also needs Rust, from rustup or from the 'rust' package.
+makedepends=('clang' 'cmake')
+options=('!lto' '!debug')
+
+_root="$startdir/../.."
+
+build() {
+  cd "$_root/desktop"
+  export CARGO_TARGET_DIR="$srcdir/target"
+  cargo build --release --locked
+}
+
+check() {
+  cd "$_root/desktop"
+  export CARGO_TARGET_DIR="$srcdir/target"
+  cargo test --release --locked --lib
+}
+
+package() {
+  cd "$_root"
+  install -Dm755 "$srcdir/target/release/tipiti-desktop" "$pkgdir/usr/bin/tipiti"
+  install -Dm644 packaging/linux/app.tipiti.desktop -t "$pkgdir/usr/share/applications"
+  install -Dm644 packaging/linux/app.tipiti.svg -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+  local licenses="$pkgdir/usr/share/licenses/$pkgname" engine=third_party/transcribe.cpp
+  install -Dm644 LICENSE -t "$licenses"
+  install -Dm644 desktop/assets/AdwaitaSans-LICENSE.txt "$licenses/adwaita-sans.txt"
+  install -Dm644 desktop/assets/rune-LICENSE.txt "$licenses/rune.txt"
+  install -Dm644 src/assets/fonts/JetBrainsMono-OFL.txt "$licenses/jetbrains-mono.txt"
+  install -Dm644 "$engine/LICENSE" "$licenses/transcribe.cpp.txt"
+  install -Dm644 "$engine/ggml/LICENSE" "$licenses/ggml.txt"
+  install -Dm644 "$engine/src/third_party/miniz/LICENSE" "$licenses/miniz.txt"
+  install -Dm644 "$engine/src/third_party/silero_vad/LICENSE" "$licenses/silero-vad.txt"
+}

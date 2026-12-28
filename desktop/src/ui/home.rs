@@ -191,6 +191,10 @@ fn entry(s: &State, item: &Item) -> El {
         }
         None => ("Não transcrita".to_owned(), Some("Transcrever")),
     };
+    let busy = running.is_some() || waiting || item.lock == Lock::Recording;
+    if s.trashing.as_ref() == Some(&id) && !busy {
+        return confirm_trash(item);
+    }
     let detail = row()
         .w_full()
         .gap(12.0)
@@ -235,6 +239,15 @@ fn entry(s: &State, item: &Item) -> El {
                 .w(72.0),
         )
         .child(about);
+    if !busy {
+        let id = id.clone();
+        let label = format!("Mandar para a lixeira: {}", item.meta.title);
+        entry = entry.hover_group().child(
+            icon_button("trash", &label, TRASH, 18.0, muted())
+                .group_opacity(0.0, 1.0)
+                .on_press(move |s: &mut State| s.trashing = Some(id.clone())),
+        );
+    }
     if let Some(action) = action {
         let label = format!("{action}: {}", item.meta.title);
         entry = entry.child(
@@ -254,6 +267,42 @@ fn entry(s: &State, item: &Item) -> El {
         );
     }
     entry
+}
+
+/// Takes the place of the row, so the question is about what was there.
+fn confirm_trash(item: &Item) -> El {
+    let id = item.meta.id.clone();
+    row()
+        .key(format!("trash-{id}"))
+        .role("listitem")
+        .w_full()
+        .h(80.0)
+        .gap(12.0)
+        .items_center()
+        .border_sides([1.0, 0.0, 0.0, 0.0], line())
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(5.0)
+                .child(
+                    text(item.meta.title.as_str())
+                        .font(body(19.0, 700.0))
+                        .color(ink())
+                        .truncate(),
+                )
+                .child(
+                    text("Mandar o áudio e o texto para a lixeira?")
+                        .font(body(14.0, 400.0))
+                        .color(muted())
+                        .truncate(),
+                ),
+        )
+        .child(
+            button("trash-yes", "Mandar", ink(), white())
+                .on_press(move |s: &mut State| s.trash(&id)),
+        )
+        .child(outlined("trash-no", "Cancelar").on_press(|s: &mut State| s.trashing = None))
 }
 
 fn poster(s: &State, narrow: bool) -> El {

@@ -75,23 +75,27 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
 - ✅ Licenças do transcribe.cpp, ggml, miniz, Silero VAD, JetBrains Mono e dos pesos (Apache 2.0) na
   tela Sobre, com o texto completo.
 - ✅ Sem diálogos do navegador ou do sistema para confirmar: apagar gravação e apagar modelo são inline.
-- 🟡 **Linux desktop** (`desktop/`, Rust): grava, transcreve e lê, pela janela ou pelo terminal; falta pacote.
+- 🟡 **Linux desktop** (`desktop/`, Rust): grava, transcreve e lê, pela janela ou pelo terminal, com pacote para Arch.
   - ✅ Janela com início, gravação e leitura, usada de ponta a ponta com som simulado: gravar as duas
     faixas, pausar (o arquivo não cresce), parar, transcrever, ouvir, buscar, corrigir e exportar SRT
     pelo diálogo do KDE. Fechar a janela gravando salva a gravação.
   - ✅ TXT, Markdown e SRT idênticos, byte a byte, aos do código do Android numa palestra de 15 min.
   - ✅ Num KWin virtual com GPU: 0% de CPU parado (medido no Xvfb), 1% gravando, 4% ouvindo e 187 MB.
-  - ⬜ Baixar o modelo pela janela até o fim (o download, a retomada e a importação têm testes).
-  - ⬜ Não há como apagar uma gravação pela janela: o desenho aprovado não previu.
+  - ✅ Modelo baixado pela janela até o fim, conferido, e a transcrição que esperava começou sozinha.
+  - ✅ Apagar manda a gravação para a lixeira do sistema, depois de confirmar na própria linha, e dali
+    ela pode ser restaurada. Se não der para mover, ela fica onde está.
+  - ✅ Microfone retirado no meio: a gravação passou para o microfone padrão, com as faixas alinhadas.
   - ✅ Microfone e som do computador em duas faixas com a mesma duração. Com aparelhos virtuais, uma
     fala tocada no segundo 18 saiu no segundo 18, e a leitura juntou as duas faixas em ordem.
   - ✅ `kill -9` no meio deixa o áudio salvo e a gravação aparece como interrompida.
   - ✅ Transcrição cancelada e continuada: texto idêntico, bloco a bloco, ao do motor anterior.
     15 min em cerca de 50 s neste PC (depois de 1 bloco já pronto).
   - ✅ Os trechos saem idênticos aos do código do Android numa palestra de 15 min (65 trechos).
-  - ⬜ Chamada real, microfone de verdade, gravação de horas e troca de aparelho no meio.
+  - ⬜ Chamada real, microfone de verdade e gravação de horas.
   - ⬜ Com caixa de som em vez de fone, o microfone também ouve os outros e a fala pode sair repetida.
-  - ⬜ O motor é compilado para o processador deste PC; o pacote precisa servir a máquinas mais antigas.
+  - ✅ Motor compilado para AVX2, não só para este PC, sem perder velocidade: 2 min de áudio em 4,7 s,
+    contra 4,6 s da versão só para este processador. Sem AVX2, o app avisa em vez de fechar.
+  - ⬜ Pacote para outras distribuições (o do Arch compila na máquina de quem instala).
 - ⬜ iOS: o módulo nativo responde "ainda não funciona no iOS".
 
 ## Num celular de verdade (2026-12-25)
@@ -128,5 +132,5 @@ depurável para receber a palestra de 15 min do Maringoni.
 ## Próximos passos
 
 - Teste num Android físico: gravação longa na bateria, e transcrição de uma aula de 90 min medida (tempo, bateria, temperatura).
-- Pacote do Linux, com o motor compilado para processadores mais antigos também.
+- iOS.
 - Realçar o termo buscado dentro do trecho (hoje a busca filtra os trechos, mas não marca a palavra).

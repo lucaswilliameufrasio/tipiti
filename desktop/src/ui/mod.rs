@@ -1,5 +1,5 @@
 //! The window: state, what the buttons do, and the frame around the screens.
-#[cfg(debug_assertions)]
+#[cfg(any(test, debug_assertions))]
 mod demo;
 mod home;
 mod reader;
@@ -71,6 +71,8 @@ pub struct State {
     /// Someone asked to transcribe without the model installed.
     needs_model: bool,
     installing: Option<Job<Installed>>,
+    /// The recording waiting for a "yes" before going to the trash.
+    trashing: Option<String>,
     notice: Option<String>,
 }
 
@@ -92,6 +94,7 @@ impl State {
             queue: VecDeque::new(),
             needs_model: false,
             installing: None,
+            trashing: None,
             notice: None,
         };
         state.refresh();
@@ -202,6 +205,15 @@ impl State {
         {
             job.cancel();
         }
+    }
+
+    fn trash(&mut self, id: &str) {
+        self.trashing = None;
+        let trashed = self.store.trash(id);
+        if self.check(trashed).is_some() {
+            self.notice = Some("A gravação está na lixeira do computador.".into());
+        }
+        self.refresh();
     }
 
     fn install_model(&mut self, from: Option<PathBuf>) {
@@ -469,9 +481,9 @@ const FONTS: &[&[u8]] = &[
     include_bytes!("../../../src/assets/fonts/JetBrainsMono-Medium.ttf"),
 ];
 
-#[cfg(debug_assertions)]
+#[cfg(any(test, debug_assertions))]
 use demo::SCENES;
-#[cfg(not(debug_assertions))]
+#[cfg(not(any(test, debug_assertions)))]
 const SCENES: &[(&str, fn(&mut State))] = &[];
 
 /// Runs until the window closes.

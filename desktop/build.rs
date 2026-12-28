@@ -5,7 +5,16 @@ fn main() {
         println!("cargo:rerun-if-changed={engine}/{path}");
     }
     println!("cargo:rerun-if-changed=../third_party/transcribe.cpp/src");
-    let out = cmake::Config::new(engine)
+    let mut config = cmake::Config::new(engine);
+    // Runs on any x86-64 with AVX2 (2013 on), not only on this machine. Each
+    // one is named because a build cache keeps the values of an earlier choice.
+    config.define("GGML_NATIVE", "OFF");
+    if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64") {
+        for feature in ["SSE42", "AVX", "AVX2", "BMI2", "FMA", "F16C"] {
+            config.define(format!("GGML_{feature}"), "ON");
+        }
+    }
+    let out = config
         .profile("Release")
         .define("TIPITI_BUILD_TOOLS", "OFF")
         .build_target("tipiti_engine")

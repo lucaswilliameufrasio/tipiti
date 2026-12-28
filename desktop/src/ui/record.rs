@@ -12,7 +12,7 @@ const BARS: usize = 320;
 /// Where the time comes from. A still one is used for screenshots and tests.
 enum Source {
     Live(Recorder),
-    #[cfg_attr(not(debug_assertions), allow(dead_code))]
+    #[cfg_attr(not(any(test, debug_assertions)), allow(dead_code))]
     Still {
         elapsed: Duration,
         paused: bool,
@@ -56,7 +56,7 @@ impl Recording {
         Ok(Self::with(meta, microphone, system, Source::Live(recorder)))
     }
 
-    #[cfg(debug_assertions)]
+    #[cfg(any(test, debug_assertions))]
     pub fn still(meta: Meta, elapsed: Duration, wave: impl Fn(usize, usize) -> f32) -> Self {
         let mut r = Self::with(
             meta,

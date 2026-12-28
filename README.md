@@ -6,9 +6,9 @@ Tipiti grava uma aula, palestra ou reunião e transcreve o áudio em português 
 celular (Android) ou no computador (Linux), onde também grava o som das chamadas. Não tem conta, nuvem nem telemetria: a internet só é usada uma vez, para baixar
 o modelo de fala.
 
-> Estado: MVP para Android, testado em emulador e num celular (POCO F5 Pro), e versão para Linux que
-> roda a partir do código, testada com som simulado e ainda sem chamada real. Não está em nenhuma
-> loja, não tem pacote para Linux, e o iOS não foi implementado. Veja [docs/progresso.md](docs/progresso.md).
+> Estado: MVP para Android, testado em emulador e num celular (POCO F5 Pro), e versão para Linux com
+> pacote para Arch, testada com som simulado e ainda sem chamada real. Não está em nenhuma loja, e o
+> iOS não foi implementado. Veja [docs/progresso.md](docs/progresso.md).
 
 ## Como é
 
@@ -83,7 +83,15 @@ bun run check                              # lint, typecheck, testes, licenças
 JAVA_HOME=… ANDROID_HOME=… bun run android --build-only --release
 ```
 
-Linux (precisa de Rust, CMake, Clang e dos headers do PipeWire):
+Instalar no Arch e derivados (precisa de Rust; compila neste computador):
+
+```sh
+cd packaging/arch && makepkg -si
+```
+
+O motor pede um processador com AVX2 (2013 em diante).
+
+Linux, desenvolvimento (precisa de Rust, CMake, Clang e dos headers do PipeWire):
 
 ```sh
 cd desktop
