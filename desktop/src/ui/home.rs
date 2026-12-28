@@ -306,48 +306,64 @@ fn confirm_trash(item: &Item) -> El {
 }
 
 fn poster(s: &State, narrow: bool) -> El {
-    let field = |e: El| {
-        e.w_full()
-            .h(48.0)
-            .gap(12.0)
+    let field = || {
+        row()
+            .w_full()
+            .h(40.0)
+            .gap(8.0)
             .items_center()
             .border_sides([0.0, 0.0, 1.0, 0.0], ink())
     };
+    let captioned = |caption: &str, field: El| {
+        col()
+            .w_full()
+            .child(text(caption).font(body(13.0, 500.0)).color(ink()))
+            .child(field)
+    };
     let name = s.microphone_name();
-    let microphone = pressable(field(row()), "microphone", &format!("Microfone: {name}"))
-        .hover(ink().alpha(0.08))
-        .child(icon(MIC, 20.0).color(ink()))
-        .child(
-            text(name)
-                .font(body(16.0, 700.0))
-                .color(ink())
-                .truncate()
-                .grow(1.0),
-        )
-        .child(icon(DOWN, 18.0).color(ink()))
-        .on_press(|s: &mut State| {
-            s.find_microphones();
-            s.menu = Some(Menu::Microphone);
-        });
+    let microphone = field().child(
+        device("microphone", &format!("Microfone: {name}"), &name, MIC).on_press(
+            |s: &mut State| {
+                s.find_devices();
+                s.menu = Some(Menu::Microphone);
+            },
+        ),
+    );
     let mark = el().size(20.0, 20.0).center().border(1.5, ink());
     let mark = if s.computer {
         mark.fill(ink()).child(icon(CHECK, 14.0).color(fire()))
     } else {
         mark
     };
-    let computer = pressable(field(row()), "computer", "Gravar o som do computador")
+    let name = s.output_name();
+    let output = if s.computer {
+        device("output", &format!("Saída de som: {name}"), &name, COMPUTER).on_press(
+            |s: &mut State| {
+                s.find_devices();
+                s.menu = Some(Menu::Output);
+            },
+        )
+    } else {
+        row()
+            .grow(1.0)
+            .h_full()
+            .gap(12.0)
+            .items_center()
+            .child(icon(COMPUTER, 20.0).color(ink()))
+            .child(text("Não gravar").font(body(16.0, 400.0)).color(ink()))
+    };
+    let computer = field().child(output).child(
+        pressable(
+            row().size(40.0, 40.0).center(),
+            "computer",
+            "Gravar o som do computador",
+        )
         .role("checkbox")
         .checked(s.computer)
         .hover(ink().alpha(0.08))
-        .child(icon(COMPUTER, 20.0).color(ink()))
-        .child(
-            text("Som do computador")
-                .font(body(16.0, 700.0))
-                .color(ink())
-                .grow(1.0),
-        )
         .child(mark)
-        .on_press(|s: &mut State| s.computer = !s.computer);
+        .on_press(|s: &mut State| s.computer = !s.computer),
+    );
     let start = pressable(
         row().w_full().h(50.0).px(16.0).items_center().fill(ink()),
         "start",
@@ -374,38 +390,80 @@ fn poster(s: &State, narrow: bool) -> El {
         .justify_between()
         .child(text("Nova gravação").font(heading(32.0)).color(ink()))
         .child(weave())
-        .child(col().w_full().gap(16.0).child(microphone).child(computer))
+        .child(
+            col()
+                .w_full()
+                .gap(16.0)
+                .child(captioned("Microfone", microphone))
+                .child(captioned("Som do computador", computer)),
+        )
         .child(start);
-    if s.menu == Some(Menu::Microphone) {
-        poster = poster.child(microphone_menu(s));
+    match s.menu {
+        Some(Menu::Microphone) => {
+            let choose = |s: &mut State, name| s.microphone = name;
+            let (list, chosen) = (&s.devices.microphones, s.microphone.as_deref());
+            poster = poster.child(device_menu("microphone", list, chosen, choose));
+        }
+        Some(Menu::Output) => {
+            let choose = |s: &mut State, name| s.output = name;
+            let (list, chosen) = (&s.devices.outputs, s.output.as_deref());
+            poster = poster.child(device_menu("output", list, chosen, choose));
+        }
+        _ => {}
     }
     poster
 }
 
-fn microphone_menu(s: &State) -> El {
-    let choose = |name: Option<String>| {
+/// The button that shows the device in use and opens the list.
+fn device(key: &str, label: &str, name: &str, glyph: &'static rune::Icon) -> El {
+    pressable(
+        row().grow(1.0).min_w(0.0).h_full().gap(12.0).items_center(),
+        key,
+        label,
+    )
+    .hover(ink().alpha(0.08))
+    .child(icon(glyph, 20.0).color(ink()))
+    .child(
+        text(name)
+            .font(body(16.0, 700.0))
+            .color(ink())
+            .truncate()
+            .grow(1.0),
+    )
+    .child(icon(DOWN, 18.0).color(ink()))
+}
+
+fn device_menu(
+    anchor: &str,
+    devices: &[Device],
+    chosen: Option<&str>,
+    choose: fn(&mut State, Option<String>),
+) -> El {
+    let pick = |name: Option<String>| {
         move |s: &mut State| {
-            s.microphone = name.clone();
+            choose(s, name.clone());
             s.menu = None;
         }
     };
-    let default = s
-        .microphones
+    let default = devices
         .iter()
-        .find(|m| m.default)
-        .map_or("Padrão do sistema".into(), |m| {
-            format!("Padrão do sistema ({})", m.description)
+        .find(|d| d.default)
+        .map_or("Padrão do sistema".into(), |d| {
+            format!("Padrão do sistema ({})", d.description)
         });
     let mut items =
-        vec![menu_item("mic-default", &default, s.microphone.is_none()).on_press(choose(None))];
-    for (i, m) in s.microphones.iter().enumerate() {
-        let chosen = s.microphone.as_deref() == Some(&m.name);
+        vec![menu_item("device-default", &default, chosen.is_none()).on_press(pick(None))];
+    for (i, d) in devices.iter().enumerate() {
         items.push(
-            menu_item(&format!("mic-{i}"), &m.description, chosen)
-                .on_press(choose(Some(m.name.clone()))),
+            menu_item(
+                &format!("device-{i}"),
+                &d.description,
+                chosen == Some(&d.name),
+            )
+            .on_press(pick(Some(d.name.clone()))),
         );
     }
-    menu("microphone", 332.0, items).anchored("microphone", Side::Bottom, rune::Align::Start, 4.0)
+    menu(anchor, 332.0, items).anchored(anchor, Side::Bottom, rune::Align::Start, 4.0)
 }
 
 fn model_strip(s: &State) -> El {

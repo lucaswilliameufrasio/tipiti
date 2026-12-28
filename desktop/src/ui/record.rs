@@ -24,7 +24,8 @@ pub struct Recording {
     title: TextEdit,
     renaming: bool,
     source: Source,
-    microphone: String,
+    /// Where each track comes from.
+    sources: [String; 2],
     tracks: Vec<Track>,
     /// Peaks, newest last.
     waves: [VecDeque<f32>; 2],
@@ -32,35 +33,24 @@ pub struct Recording {
 }
 
 impl Recording {
-    pub fn start(
-        store: &Store,
-        mic: Option<String>,
-        microphone: String,
-        system: bool,
-    ) -> Result<Self> {
+    pub fn start(store: &Store, options: Options, sources: [String; 2]) -> Result<Self> {
+        let system = options.system;
         let (meta, dir) = store.create(None)?;
-        let recorder = match Recorder::start(
-            &dir,
-            Options {
-                mic,
-                system,
-                output: None,
-            },
-        ) {
+        let recorder = match Recorder::start(&dir, options) {
             Ok(recorder) => recorder,
             Err(error) => {
                 std::fs::remove_dir_all(&dir)?;
                 return Err(error);
             }
         };
-        Ok(Self::with(meta, microphone, system, Source::Live(recorder)))
+        Ok(Self::with(meta, sources, system, Source::Live(recorder)))
     }
 
     #[cfg(any(test, debug_assertions))]
     pub fn still(meta: Meta, elapsed: Duration, wave: impl Fn(usize, usize) -> f32) -> Self {
         let mut r = Self::with(
             meta,
-            "Microfone USB".into(),
+            ["Microfone USB", "Fones de ouvido"].map(Into::into),
             true,
             Source::Still {
                 elapsed,
@@ -71,13 +61,13 @@ impl Recording {
         r
     }
 
-    fn with(meta: Meta, microphone: String, system: bool, source: Source) -> Self {
+    fn with(meta: Meta, sources: [String; 2], system: bool, source: Source) -> Self {
         Self {
             id: meta.id,
             title: TextEdit::new(meta.title),
             renaming: false,
             source,
-            microphone,
+            sources,
             tracks: Track::ALL
                 .into_iter()
                 .filter(|t| *t == Track::Mic || system)
@@ -344,9 +334,9 @@ fn scale(r: &Recording) -> El {
 }
 
 fn track(r: &Recording, track: Track) -> El {
-    let (color, glyph, number, source) = match track {
-        Track::Mic => (glow(), MIC, "01", r.microphone.as_str()),
-        Track::Sys => (rgb(0xf1eff2), COMPUTER, "02", "Som do computador"),
+    let (color, glyph, number) = match track {
+        Track::Mic => (glow(), MIC, "01"),
+        Track::Sys => (rgb(0xf1eff2), COMPUTER, "02"),
     };
     let wave = &r.waves[track as usize];
     let level = wave.iter().rev().take(4).copied().fold(0.0, f32::max);
@@ -376,7 +366,7 @@ fn track(r: &Recording, track: Track) -> El {
         .border_sides([0.0, 1.0, 0.0, 0.0], border())
         .child(name)
         .child(
-            text(source)
+            text(r.sources[track as usize].as_str())
                 .font(body(14.0, 400.0))
                 .color(soft())
                 .truncate()

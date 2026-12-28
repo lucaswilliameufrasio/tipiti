@@ -32,7 +32,8 @@ pub struct Options {
 }
 
 #[derive(Clone, Debug)]
-pub struct Microphone {
+pub struct Device {
+    /// PipeWire node name.
     pub name: String,
     pub description: String,
     pub default: bool,
@@ -404,12 +405,19 @@ pub(crate) fn format_pod() -> Result<Vec<u8>> {
     Ok(cursor.into_inner())
 }
 
-/// Microphones PipeWire knows about, the default one marked.
-pub fn microphones() -> Result<Vec<Microphone>> {
+#[derive(Clone, Debug, Default)]
+pub struct Devices {
+    pub microphones: Vec<Device>,
+    pub outputs: Vec<Device>,
+}
+
+/// Microphones and sound outputs PipeWire knows about, the default ones marked.
+pub fn devices() -> Result<Devices> {
     let (mainloop, core) = connect()?;
     let registry = core.get_registry_rc()?;
-    let found: Rc<RefCell<Vec<Microphone>>> = Rc::default();
-    let default: Rc<RefCell<Option<String>>> = Rc::default();
+    let found: Rc<RefCell<Devices>> = Rc::default();
+    // Microphone, output.
+    let defaults: Rc<RefCell<[Option<String>; 2]>> = Rc::default();
     let metadata = Rc::new(RefCell::new(Vec::new()));
     let pending = Rc::new(Cell::new(None));
     let failed: Rc<RefCell<Option<String>>> = Rc::default();
@@ -417,18 +425,19 @@ pub fn microphones() -> Result<Vec<Microphone>> {
     let _registry = registry
         .add_listener_local()
         .global({
-            let (registry, found, default) = (registry.clone(), found.clone(), default.clone());
+            let (registry, found, defaults) = (registry.clone(), found.clone(), defaults.clone());
             move |global| {
                 let Some(props) = global.props else { return };
-                if global.type_ == ObjectType::Node
-                    && matches!(
-                        props.get("media.class"),
-                        Some("Audio/Source" | "Audio/Source/Virtual")
-                    )
-                {
+                if global.type_ == ObjectType::Node {
+                    let mut found = found.borrow_mut();
+                    let list = match props.get("media.class") {
+                        Some("Audio/Source" | "Audio/Source/Virtual") => &mut found.microphones,
+                        Some("Audio/Sink") => &mut found.outputs,
+                        _ => return,
+                    };
                     let name = props.get("node.name").unwrap_or_default().to_owned();
                     let description = props.get("node.description").unwrap_or(&name).to_owned();
-                    found.borrow_mut().push(Microphone {
+                    list.push(Device {
                         name,
                         description,
                         default: false,
@@ -440,15 +449,18 @@ pub fn microphones() -> Result<Vec<Microphone>> {
                     let Ok(object) = registry.bind::<pw::metadata::Metadata, _>(global) else {
                         return;
                     };
-                    let default = default.clone();
+                    let defaults = defaults.clone();
                     let listener = object
                         .add_listener_local()
                         .property(move |_, key, _, value| {
-                            if key == Some("default.audio.source") {
-                                *default.borrow_mut() = value
-                                    .and_then(|v| serde_json::from_str::<serde_json::Value>(v).ok())
-                                    .and_then(|v| Some(v.get("name")?.as_str()?.to_owned()));
-                            }
+                            let kind = match key {
+                                Some("default.audio.source") => 0,
+                                Some("default.audio.sink") => 1,
+                                _ => return 0,
+                            };
+                            defaults.borrow_mut()[kind] = value
+                                .and_then(|v| serde_json::from_str::<serde_json::Value>(v).ok())
+                                .and_then(|v| Some(v.get("name")?.as_str()?.to_owned()));
                             0
                         })
                         .register();
@@ -483,10 +495,15 @@ pub fn microphones() -> Result<Vec<Microphone>> {
             bail!("o PipeWire respondeu com erro: {text}");
         }
     }
-    let default = default.borrow().clone();
+    let [microphone, output] = defaults.take();
     let mut found = found.take();
-    for mic in &mut found {
-        mic.default = Some(&mic.name) == default.as_ref();
+    for (list, default) in [
+        (&mut found.microphones, microphone),
+        (&mut found.outputs, output),
+    ] {
+        for device in list {
+            device.default = Some(&device.name) == default.as_ref();
+        }
     }
     Ok(found)
 }

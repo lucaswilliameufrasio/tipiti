@@ -99,6 +99,7 @@ JAVA_HOME=… ANDROID_HOME=… bun run android --build-only --release
 cd desktop
 cargo run --release                          # abre a janela
 cargo run --release -- microfones            # ou pelo terminal
+cargo run --release -- saidas                # saídas de som, para gravar --saida <nome>
 cargo run --release -- gravar                # microfone + som do computador, até Ctrl+C
 cargo run --release -- transcrever <id> --modelo modelo.gguf
 cargo run --release -- ler <id>

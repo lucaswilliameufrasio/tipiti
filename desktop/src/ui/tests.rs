@@ -61,8 +61,16 @@ fn each_recording_offers_what_makes_sense() {
 #[test]
 fn chooses_the_microphone_and_the_computer_sound() {
     let (_tmp, mut rt) = demo(demo::home);
+    assert_eq!(rt.state.output, None, "follows the system until chosen");
+    click(&mut rt, "button", "Saída de som: Fones de ouvido");
+    click(&mut rt, "menuitem", "Monitor, HDMI digital");
+    assert_eq!(rt.state.output.as_deref(), Some("hdmi"));
+    assert!(shows(&rt, "Saída de som: Monitor, HDMI digital"));
+    click(&mut rt, "button", "Saída de som: Monitor, HDMI digital");
+    click(&mut rt, "menuitem", "Padrão do sistema (Fones de ouvido)");
+    assert_eq!(rt.state.output, None);
     click(&mut rt, "checkbox", "Gravar o som do computador");
-    assert!(!rt.state.computer);
+    assert!(!rt.state.computer && !shows(&rt, "Saída de som"));
     click(&mut rt, "button", "Microfone: Microfone USB");
     click(&mut rt, "menuitem", "Áudio interno, estéreo analógico");
     assert_eq!(rt.state.microphone.as_deref(), Some("placa"));

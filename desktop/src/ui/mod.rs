@@ -8,7 +8,7 @@ mod record;
 mod tests;
 mod theme;
 
-use crate::capture::{self, Microphone};
+use crate::capture::{self, Device, Devices, Options};
 use crate::engine::{Engine, Outcome};
 use crate::export::{self, Format};
 use crate::job::{Control, Job, Wake};
@@ -49,6 +49,7 @@ pub enum Screen {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Menu {
     Microphone,
+    Output,
     Export,
 }
 
@@ -60,10 +61,12 @@ pub struct State {
     items: Vec<Item>,
     /// Filter by title, open when set.
     filter: Option<TextEdit>,
-    microphones: Vec<Microphone>,
-    finding: Option<Job<Vec<Microphone>>>,
+    devices: Devices,
+    finding: Option<Job<Devices>>,
     /// Node name; `None` follows the system's default.
     microphone: Option<String>,
+    /// The output recorded as the computer's sound, the same way.
+    output: Option<String>,
     computer: bool,
     transcribing: Option<(String, Job<Outcome>)>,
     queue: VecDeque<String>,
@@ -86,9 +89,10 @@ impl State {
             menu: None,
             items: Vec::new(),
             filter: None,
-            microphones: Vec::new(),
+            devices: Devices::default(),
             finding: None,
             microphone: None,
+            output: None,
             computer: true,
             transcribing: None,
             queue: VecDeque::new(),
@@ -131,8 +135,8 @@ impl State {
             .ok()
     }
 
-    fn find_microphones(&mut self) {
-        let job = Job::start(self.wake.clone(), |_| capture::microphones());
+    fn find_devices(&mut self) {
+        let job = Job::start(self.wake.clone(), |_| capture::devices());
         self.finding = self.check(job);
     }
 
@@ -140,9 +144,12 @@ impl State {
         self.menu = None;
         let started = Recording::start(
             &self.store,
-            self.microphone.clone(),
-            self.microphone_name(),
-            self.computer,
+            Options {
+                mic: self.microphone.clone(),
+                system: self.computer,
+                output: self.output.clone(),
+            },
+            [self.microphone_name(), self.output_name()],
         );
         if let Some(recording) = self.check(started) {
             self.notice = None;
@@ -159,14 +166,13 @@ impl State {
     }
 
     fn microphone_name(&self) -> String {
-        let chosen = |m: &&Microphone| match &self.microphone {
-            Some(name) => m.name == *name,
-            None => m.default,
-        };
-        self.microphones
-            .iter()
-            .find(chosen)
-            .map_or("Microfone padrão".into(), |m| m.description.clone())
+        in_use(&self.devices.microphones, self.microphone.as_deref())
+            .map_or("Microfone padrão".into(), |d| d.description.clone())
+    }
+
+    fn output_name(&self) -> String {
+        in_use(&self.devices.outputs, self.output.as_deref())
+            .map_or("Saída padrão".into(), |d| d.description.clone())
     }
 
     /// Now, after the ones already asked for, or once the model is here.
@@ -284,7 +290,14 @@ impl State {
         let mut changed = false;
         if let Some(found) = self.finding.as_ref().and_then(Job::poll) {
             self.finding = None;
-            self.microphones = self.check(found).unwrap_or_default();
+            self.devices = self.check(found).unwrap_or_default();
+            // One that was unplugged gives its place back to the default.
+            for (chosen, list) in [
+                (&mut self.microphone, &self.devices.microphones),
+                (&mut self.output, &self.devices.outputs),
+            ] {
+                chosen.take_if(|name| !list.iter().any(|d| d.name == *name));
+            }
             changed = true;
         }
         if let Some((_, job)) = &self.transcribing {
@@ -424,6 +437,14 @@ fn notice(message: &str) -> El {
 }
 
 /// A list under the element keyed `anchor`; a click outside or Esc closes it.
+/// The chosen device, or the system's default.
+fn in_use<'a>(devices: &'a [Device], chosen: Option<&str>) -> Option<&'a Device> {
+    devices.iter().find(|d| match chosen {
+        Some(name) => d.name == name,
+        None => d.default,
+    })
+}
+
 fn menu(anchor: &str, width: f32, items: impl IntoIterator<Item = El>) -> El {
     col()
         .key("menu")
@@ -495,8 +516,8 @@ pub fn run(store: Store) -> Result<()> {
         families: ("Adwaita Sans", "JetBrains Mono"),
         setup: Some(|s, wake| {
             s.wake = wake;
-            if s.microphones.is_empty() {
-                s.find_microphones();
+            if s.devices.microphones.is_empty() {
+                s.find_devices();
             }
         }),
         poll: Some(|s, _, tx| s.poll(tx)),

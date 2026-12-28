@@ -13,6 +13,7 @@ pub const SCENES: &[Scene] = &[
     ("leitura", reading),
     ("vazio", empty),
     ("microfones", microphones),
+    ("saidas", outputs),
     ("corrigindo", correcting),
 ];
 
@@ -67,15 +68,21 @@ pub fn home(s: &mut State) {
     }
     s.transcribing = Some(("demo-0".into(), job));
     s.has_model = true;
-    let mic = |name: &str, description: &str, default| Microphone {
+    let device = |name: &str, description: &str, default| Device {
         name: name.into(),
         description: description.into(),
         default,
     };
-    s.microphones = vec![
-        mic("usb", "Microfone USB", true),
-        mic("placa", "Áudio interno, estéreo analógico", false),
-    ];
+    s.devices = Devices {
+        microphones: vec![
+            device("usb", "Microfone USB", true),
+            device("placa", "Áudio interno, estéreo analógico", false),
+        ],
+        outputs: vec![
+            device("fones", "Fones de ouvido", true),
+            device("hdmi", "Monitor, HDMI digital", false),
+        ],
+    };
 }
 
 pub fn empty(s: &mut State) {
@@ -87,6 +94,11 @@ pub fn empty(s: &mut State) {
 pub fn microphones(s: &mut State) {
     home(s);
     s.menu = Some(Menu::Microphone);
+}
+
+pub fn outputs(s: &mut State) {
+    home(s);
+    s.menu = Some(Menu::Output);
 }
 
 pub fn recording(s: &mut State) {

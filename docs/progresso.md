@@ -87,6 +87,8 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
   - ✅ Microfone retirado no meio: a gravação passou para o microfone padrão, com as faixas alinhadas.
   - ✅ Microfone e som do computador em duas faixas com a mesma duração. Com aparelhos virtuais, uma
     fala tocada no segundo 18 saiu no segundo 18, e a leitura juntou as duas faixas em ordem.
+  - ✅ Escolher a saída de som gravada, na janela ou com `gravar --saida` (`saidas` lista os nomes). Sem
+    escolha, segue a padrão do sistema. Com um tom diferente em cada saída, só o da escolhida foi gravado.
   - ✅ `kill -9` no meio deixa o áudio salvo e a gravação aparece como interrompida.
   - ✅ Transcrição cancelada e continuada: texto idêntico, bloco a bloco, ao do motor anterior.
     15 min em cerca de 50 s neste PC (depois de 1 bloco já pronto).
@@ -155,4 +157,8 @@ para o início. Essas mudanças ainda não foram conferidas no Android.
 
 - Teste num Android físico: gravação longa na bateria, e transcrição de uma aula de 90 min medida (tempo, bateria, temperatura).
 - Teste num iPhone: gravação longa bloqueada, ligação no meio e transcrição em segundo plano.
+- Som de outros apps no celular, a decidir. No Android dá para captar mídia (vídeo, música) com
+  `MediaProjection`, mas não o som que o app marca como chamada, e durante uma chamada o microfone costuma
+  chegar mudo ao segundo app. No iOS 27 o ScreenCaptureKit capta o som do sistema, com relato de silêncio
+  em Zoom e Teams. Nada disso foi testado aqui.
 - Realçar o termo buscado dentro do trecho (hoje a busca filtra os trechos, mas não marca a palavra).

@@ -26,6 +26,8 @@ struct Cli {
 enum Command {
     /// Lista os microfones
     Microfones,
+    /// Lista as saídas de som
+    Saidas,
     /// Grava até Ctrl+C
     Gravar {
         /// Nome do microfone (veja `microfones`); sem isso, usa o padrão do sistema
@@ -34,7 +36,7 @@ enum Command {
         /// Grava só o microfone
         #[arg(long)]
         sem_computador: bool,
-        /// Nome da saída de som a gravar; sem isso, usa a padrão do sistema
+        /// Nome da saída de som a gravar (veja `saidas`); sem isso, usa a padrão do sistema
         #[arg(long, conflicts_with = "sem_computador")]
         saida: Option<String>,
         #[arg(long)]
@@ -55,6 +57,17 @@ enum Command {
     },
     /// Mostra a transcrição
     Ler { id: String },
+}
+
+fn print_devices(devices: &[capture::Device]) {
+    for device in devices {
+        println!(
+            "{} {}\n    {}",
+            if device.default { "*" } else { " " },
+            device.description,
+            device.name
+        );
+    }
 }
 
 fn main() -> Result<()> {
@@ -80,14 +93,10 @@ fn main() -> Result<()> {
 
     match command {
         Command::Microfones => {
-            for mic in capture::microphones()? {
-                println!(
-                    "{} {}\n    {}",
-                    if mic.default { "*" } else { " " },
-                    mic.description,
-                    mic.name
-                );
-            }
+            print_devices(&capture::devices()?.microphones);
+        }
+        Command::Saidas => {
+            print_devices(&capture::devices()?.outputs);
         }
         Command::Gravar {
             mic,
@@ -96,10 +105,18 @@ fn main() -> Result<()> {
             titulo,
             segundos,
         } => {
-            if let Some(name) = &mic
-                && !capture::microphones()?.iter().any(|m| m.name == *name)
-            {
-                bail!("não há microfone chamado {name}; veja `microfones`");
+            if mic.is_some() || saida.is_some() {
+                let found = capture::devices()?;
+                if let Some(name) = &mic
+                    && !found.microphones.iter().any(|d| d.name == *name)
+                {
+                    bail!("não há microfone chamado {name}; veja `microfones`");
+                }
+                if let Some(name) = &saida
+                    && !found.outputs.iter().any(|d| d.name == *name)
+                {
+                    bail!("não há saída de som chamada {name}; veja `saidas`");
+                }
             }
             let (meta, dir) = store.create(titulo)?;
             let recorder = match Recorder::start(
