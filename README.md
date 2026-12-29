@@ -113,7 +113,9 @@ computador; sem um certificado em `TIPITI_SIGN_IDENTITY`, ele pergunta de novo a
 
 Motor no desktop (testes da camada C e CLI de bancada): ver [docs/motor.md](docs/motor.md).
 
-Validação é local; não há CI hospedado.
+Os checks do dia a dia rodam localmente. Ao enviar uma tag `vX.Y.Z`, o GitHub Actions prepara o
+pacote do Arch, o AppImage, o DMG para Apple Silicon, o APK e as somas SHA-256.
+Veja [como preparar uma release](docs/releases.md), inclusive a assinatura do Android.
 
 ## Licenças
 
