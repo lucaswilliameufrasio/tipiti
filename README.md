@@ -3,13 +3,13 @@
 # Tipiti
 
 Tipiti grava uma aula, palestra ou reunião e transcreve o áudio em português no próprio aparelho: no
-celular (Android ou iPhone) ou no computador (Linux), onde também grava o som das chamadas. Não tem conta, nuvem nem telemetria: a internet só é usada uma vez, para baixar
-o modelo de fala.
+celular (Android ou iPhone) ou no computador (Linux ou macOS), onde também grava o som das chamadas.
+Não tem conta, nuvem nem telemetria: a internet só é usada uma vez, para baixar o modelo de fala.
 
 > Estado: MVP para Android, testado em emulador e num celular (POCO F5 Pro), e versão para Linux com
-> pacote para Arch, testada com som simulado e ainda sem chamada real. A versão para iOS funciona no
-> simulador e ainda não rodou num iPhone. Não está em nenhuma loja. Veja
-> [docs/progresso.md](docs/progresso.md).
+> pacote para Arch, testada com som simulado e ainda sem chamada real. A versão para macOS abre,
+> transcreve e toca, mas a gravação ainda não foi testada. A versão para iOS funciona no simulador e
+> ainda não rodou num iPhone. Não está em nenhuma loja. Veja [docs/progresso.md](docs/progresso.md).
 
 ## Como é
 
@@ -45,7 +45,7 @@ app com gravações fictícias:
 - Achar em que momento o professor falou de um assunto: buscar a palavra e tocar o trecho.
 - Corrigir o que o modelo errou ouvindo o trecho, e exportar em TXT, Markdown ou legenda SRT.
 - Registrar uma reunião presencial sem mandar a conversa para um serviço de terceiros.
-- No Linux, gravar uma chamada e ler depois quem disse o quê: você ou os outros.
+- No computador, gravar uma chamada e ler depois quem disse o quê: você ou os outros.
 
 ## O que resolve
 
@@ -71,8 +71,9 @@ separar o tucupi. O app faz algo parecido com o áudio: espreme a gravação e s
   em `src/screens`, regras puras (trechos, busca, exportação, estados) em `src/domain` com testes.
 - **Módulo nativo** `Modules/Tipiti`: gravação, download e importação do modelo, transcrição em
   segundo plano, player e compartilhamento, em Kotlin (Android) e Swift (iOS).
-- **Linux** (`desktop/`): Rust com [Rune](https://github.com/anomalyco/rune) para as telas e PipeWire
-  para o som. Mesmo motor, mesmo formato de gravação e mesmas regras de texto do celular.
+- **Computador** (`desktop/`): Rust com [Rune](https://github.com/anomalyco/rune) para as telas; o som
+  vem do PipeWire no Linux e do Core Audio no macOS. Mesmo motor, mesmo formato de gravação e mesmas
+  regras de texto do celular.
 - **Motor:** Cohere Transcribe 2 Nano (Q8_0, 528 MB, Apache 2.0) via
   [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) fixado por commit, com uma camada
   C própria que divide o áudio em blocos e salva cada bloco pronto. Detalhes em
@@ -90,10 +91,7 @@ bun run check                              # lint, typecheck, testes, licenças
 JAVA_HOME=… ANDROID_HOME=… bun run android --build-only --release
 ```
 
-> Estado: MVP para Android, testado em emulador e num celular (POCO F5 Pro), e versão para Linux com
-> pacote para Arch, testada com som simulado e ainda sem chamada real. A versão para iOS funciona no
-> simulador e ainda não rodou num iPhone. Não está em nenhuma loja. Veja
-> [docs/progresso.md](docs/progresso.md).
+Computador (Linux ou macOS):
 
 ```sh
 cd desktop
@@ -107,6 +105,10 @@ cargo test && cargo clippy --all-targets
 cargo run -- --scene leitura --snap tela.png --settle   # print de uma tela, sem abrir janela
 ```
 
+No macOS (14.4 ou mais novo, com Xcode, Rust e CMake), `scripts/build-macos-app.sh` monta o
+`build/macos/Tipiti.app`. Na primeira gravação o sistema pergunta pelo microfone e pelo som do
+computador; sem um certificado em `TIPITI_SIGN_IDENTITY`, ele pergunta de novo a cada compilação.
+
 Motor no desktop (testes da camada C e CLI de bancada): ver [docs/motor.md](docs/motor.md).
 
 Validação é local; não há CI hospedado.
@@ -118,4 +120,4 @@ O Tipiti é distribuído sob a licença [MIT](LICENSE).
 O código de terceiros embutido (transcribe.cpp, ggml, miniz, Silero VAD) e a fonte JetBrains Mono
 têm os textos de licença copiados em `src/domain/licenses.generated.ts` por
 `scripts/gen-licenses.ts` e aparecem na tela Sobre. Os pesos do modelo (Apache 2.0) não vão no APK.
-A versão Linux também leva a fonte Adwaita Sans (OFL, texto em `desktop/assets`).
+A versão para computador também leva a fonte Adwaita Sans (OFL, texto em `desktop/assets`).

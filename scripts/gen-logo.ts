@@ -59,17 +59,24 @@ await Bun.write(`${res}/drawable/ic_launcher_foreground.xml`, vector('#141619', 
 await Bun.write(`${res}/drawable/ic_splash.xml`, vector('#FF6A1A', 108, 124))
 await Bun.write(`${root}/Modules/Tipiti/android/res/drawable/tipiti_notification.xml`, vector('#FFFFFF', 24, 68))
 
-// iOS wants PNG, and an opaque one for the icon.
-const assets = `${root}/ios/NitroUI/Assets.xcassets`
-const info = { author: 'xcode', version: 1 }
-const json = (path: string, content: object) => Bun.write(`${assets}/${path}Contents.json`, `${JSON.stringify({ ...content, info }, null, 2)}\n`)
-const png = async (path: string, color: string, box: string, size: number, background = 'none') => {
-  const render = Bun.spawn(['rsvg-convert', '-w', String(size), '-b', background, '-o', `${assets}/${path}`], {
-    stdin: new Blob([svg(color, box, size)]),
+const raster = async (path: string, source: string, size: number, background = 'none') => {
+  const render = Bun.spawn(['rsvg-convert', '-w', String(size), '-b', background, '-o', path], {
+    stdin: new Blob([source]),
     stderr: 'inherit',
   })
   if ((await render.exited) !== 0) throw new Error(`rsvg-convert failed on ${path}`)
 }
+
+// macOS keeps a wider margin around the tile; scripts/build-macos-app.sh makes the .icns.
+const macTile = tile.replace('viewBox="0 0 108 108"', 'viewBox="-5.65 -5.65 119.3 119.3"')
+await raster(`${root}/packaging/macos/app.tipiti.png`, macTile, 1024)
+
+// iOS wants PNG, and an opaque one for the icon.
+const assets = `${root}/ios/NitroUI/Assets.xcassets`
+const info = { author: 'xcode', version: 1 }
+const json = (path: string, content: object) => Bun.write(`${assets}/${path}Contents.json`, `${JSON.stringify({ ...content, info }, null, 2)}\n`)
+const png = (path: string, color: string, box: string, size: number, background = 'none') =>
+  raster(`${assets}/${path}`, svg(color, box, size), size, background)
 
 await json('', {})
 await json('AppIcon.appiconset/', { images: [{ filename: 'icon-1024.png', idiom: 'universal', platform: 'ios', size: '1024x1024' }] })

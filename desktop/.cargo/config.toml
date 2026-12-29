@@ -1,0 +1,4 @@
+# The oldest macOS with what desktop/src/capture/macos.rs uses. The C engine
+# and Rust both read it; other systems ignore it.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "14.4"

@@ -3,12 +3,14 @@ use crate::transcript::write_whole;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, TryLockError};
-use std::io::{ErrorKind, Write};
-use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
+#[cfg_attr(target_os = "linux", path = "store/trash_linux.rs")]
+#[cfg_attr(target_os = "macos", path = "store/trash_macos.rs")]
+mod trash;
+
 pub const SAMPLE_RATE: u64 = 16_000;
+
 /// Audio files hold 5 minutes each.
 pub const SEGMENT_SAMPLES: u64 = 5 * 60 * SAMPLE_RATE;
 
@@ -63,15 +65,23 @@ impl Store {
         Self { root }
     }
 
-    /// `$TIPITI_HOME`, or `tipiti` inside the XDG data directory.
+    /// `$TIPITI_HOME`, or `tipiti` inside the user's data directory.
     pub fn open_default() -> Result<Self> {
         if let Some(home) = std::env::var_os("TIPITI_HOME") {
             return Ok(Self::new(home.into()));
         }
-        let data = match std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
-            Some(dir) => PathBuf::from(dir),
-            None => PathBuf::from(std::env::var_os("HOME").context("HOME não está definido")?)
-                .join(".local/share"),
+        let home = || {
+            std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .context("HOME não está definido")
+        };
+        let data = if cfg!(target_os = "macos") {
+            home()?.join("Library/Application Support")
+        } else {
+            match std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
+                Some(dir) => PathBuf::from(dir),
+                None => home()?.join(".local/share"),
+            }
         };
         Ok(Self::new(data.join("tipiti")))
     }
@@ -128,68 +138,17 @@ impl Store {
         write_whole(&dir.join("recording.json"), &serde_json::to_vec(&meta)?)
     }
 
-    /// Newest first. Folders without valid metadata are skipped.
     /// Moves a recording to the desktop's trash, from where it can be restored.
     /// Nothing is deleted: when it cannot be moved, it stays where it is.
     pub fn trash(&self, id: &str) -> Result<()> {
-        let trash = self
-            .root
-            .parent()
-            .context("pasta de dados inválida")?
-            .join("Trash");
-        self.trash_into(id, &trash)
-    }
-
-    fn trash_into(&self, id: &str, trash: &Path) -> Result<()> {
         let dir = self.path(id)?;
         if lock_state(&dir) == Lock::Recording {
             bail!("Essa gravação ainda está em andamento.");
         }
-        let dir = dir.canonicalize()?;
-        let (files, info) = (trash.join("files"), trash.join("info"));
-        for part in [&files, &info] {
-            fs::DirBuilder::new()
-                .recursive(true)
-                .mode(0o700)
-                .create(part)?;
-        }
-        let now = jiff::ZonedDateTime::now()
-            .strftime("%Y-%m-%dT%H:%M:%S")
-            .to_string();
-        let entry = format!(
-            "[Trash Info]\nPath={}\nDeletionDate={now}\n",
-            percent_encoded(&dir)
-        );
-        for copy in 0..100 {
-            let name = if copy == 0 {
-                id.to_owned()
-            } else {
-                format!("{id}.{copy}")
-            };
-            let info = info.join(format!("{name}.trashinfo"));
-            // Creating the info file reserves the name (freedesktop trash spec).
-            let mut file = match File::create_new(&info) {
-                Ok(file) => file,
-                Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
-                Err(e) => return Err(e.into()),
-            };
-            let to = files.join(&name);
-            let moved = file
-                .write_all(entry.as_bytes())
-                .and_then(|()| match to.exists() {
-                    true => Err(ErrorKind::AlreadyExists.into()),
-                    false => fs::rename(&dir, &to),
-                });
-            if let Err(e) = moved {
-                fs::remove_file(&info)?;
-                return Err(e)
-                    .context("Não deu para mandar para a lixeira; a gravação continua aqui");
-            }
-            return Ok(());
-        }
-        bail!("Não deu para mandar para a lixeira; a gravação continua aqui.")
+        trash::put(&dir.canonicalize()?, &self.root)
     }
 
+    /// Newest first. Folders without valid metadata are skipped.
     pub fn list(&self) -> Result<Vec<(Meta, PathBuf)>> {
         let mut found = Vec::new();
         let entries = match fs::read_dir(self.recordings()) {
@@ -225,15 +184,6 @@ fn read_meta(dir: &Path) -> Option<Meta> {
 }
 
 /// Segment files of a track, in order, stopping at the first missing number.
-fn percent_encoded(path: &Path) -> String {
-    let plain = |b: u8| b.is_ascii_alphanumeric() || b"/-_.~".contains(&b);
-    let encode = |b: &u8| match plain(*b) {
-        true => char::from(*b).to_string(),
-        false => format!("%{b:02X}"),
-    };
-    path.as_os_str().as_bytes().iter().map(encode).collect()
-}
-
 pub fn segments(dir: &Path, track: Track) -> Vec<PathBuf> {
     (0..)
         .map(|i| dir.join(segment_name(track, i)))
@@ -369,42 +319,5 @@ mod tests {
         store.rename(&meta.id, " Reunião ").unwrap();
         assert_eq!(store.list().unwrap()[0].0.title, "Reunião");
         assert!(store.rename(&meta.id, " ").is_err() && store.rename("nao-existe", "x").is_err());
-    }
-
-    #[test]
-    fn trash_keeps_everything_and_says_where_it_was() {
-        let tmp = tempfile::tempdir().unwrap();
-        let store = Store::new(tmp.path().join("dados à parte"));
-        let (meta, dir) = store.create(None).unwrap();
-        fs::write(dir.join(segment_name(Track::Mic, 0)), [1; 64]).unwrap();
-        let trash = tmp.path().join("Trash");
-        // The name is taken by an older one.
-        fs::create_dir_all(trash.join("info")).unwrap();
-        fs::write(trash.join(format!("info/{}.trashinfo", meta.id)), "old").unwrap();
-
-        store.trash_into(&meta.id, &trash).unwrap();
-        assert!(!dir.exists());
-        let kept = trash.join(format!("files/{}.1", meta.id));
-        assert_eq!(samples(&kept, Track::Mic), 32);
-        let info = fs::read_to_string(trash.join(format!("info/{}.1.trashinfo", meta.id))).unwrap();
-        assert!(
-            info.contains("/dados%20%C3%A0%20parte/recordings/"),
-            "{info}"
-        );
-        assert!(store.trash_into(&meta.id, &trash).is_err());
-    }
-
-    #[test]
-    fn what_cannot_go_to_the_trash_stays() {
-        let tmp = tempfile::tempdir().unwrap();
-        let store = Store::new(tmp.path().join("data"));
-        let (meta, dir) = store.create(None).unwrap();
-        fs::write(tmp.path().join("Trash"), "not a folder").unwrap();
-        assert!(
-            store
-                .trash_into(&meta.id, &tmp.path().join("Trash"))
-                .is_err()
-        );
-        assert!(dir.exists());
     }
 }

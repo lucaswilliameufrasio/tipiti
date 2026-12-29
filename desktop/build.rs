@@ -14,6 +14,12 @@ fn main() {
             config.define(format!("GGML_{feature}"), "ON");
         }
     }
+    let mac = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos");
+    if mac {
+        // The GPU: over three times faster here than the processor (docs/motor.md).
+        config.define("TRANSCRIBE_METAL", "ON");
+        config.define("GGML_METAL_EMBED_LIBRARY", "ON");
+    }
     let out = config
         .profile("Release")
         .define("TIPITI_BUILD_TOOLS", "OFF")
@@ -36,6 +42,18 @@ fn main() {
     ] {
         println!("cargo:rustc-link-lib=static={lib}");
     }
-    println!("cargo:rustc-link-lib=dylib=stdc++");
-    println!("cargo:rustc-link-lib=dylib=m");
+    if mac {
+        println!("cargo:rustc-link-lib=dylib=c++");
+        println!(
+            "cargo:rustc-link-search=native={}",
+            build.join("transcribe/ggml/src/ggml-metal").display()
+        );
+        println!("cargo:rustc-link-lib=static=ggml-metal");
+        for framework in ["Accelerate", "Foundation", "Metal", "MetalKit"] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
+    } else {
+        println!("cargo:rustc-link-lib=dylib=stdc++");
+        println!("cargo:rustc-link-lib=dylib=m");
+    }
 }

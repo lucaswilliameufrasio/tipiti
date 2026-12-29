@@ -8,7 +8,7 @@ mod record;
 mod tests;
 mod theme;
 
-use crate::capture::{self, Device, Devices, Options};
+use crate::capture::{self, Access, Device, Devices, Options};
 use crate::engine::{Engine, Outcome};
 use crate::export::{self, Format};
 use crate::job::{Control, Job, Wake};
@@ -68,6 +68,8 @@ pub struct State {
     /// The output recorded as the computer's sound, the same way.
     output: Option<String>,
     computer: bool,
+    /// The system is asking whether we may listen; recording starts on a "yes".
+    asking: Option<Job<()>>,
     transcribing: Option<(String, Job<Outcome>)>,
     queue: VecDeque<String>,
     has_model: bool,
@@ -94,6 +96,7 @@ impl State {
             microphone: None,
             output: None,
             computer: true,
+            asking: None,
             transcribing: None,
             queue: VecDeque::new(),
             needs_model: false,
@@ -142,13 +145,28 @@ impl State {
 
     fn start_recording(&mut self, tx: &mut Tx) {
         self.menu = None;
+        if self.asking.is_some() {
+            return;
+        }
+        let options = Options {
+            mic: self.microphone.clone(),
+            system: self.computer,
+            output: self.output.clone(),
+        };
+        let access = capture::access(&options);
+        match self.check(access) {
+            Some(Access::Granted) => {}
+            Some(Access::Undecided) => {
+                self.notice = Some("Responda à pergunta do sistema para começar a gravar.".into());
+                let job = Job::start(self.wake.clone(), move |_| capture::ask_access(&options));
+                self.asking = self.check(job);
+                return;
+            }
+            None => return,
+        }
         let started = Recording::start(
             &self.store,
-            Options {
-                mic: self.microphone.clone(),
-                system: self.computer,
-                output: self.output.clone(),
-            },
+            options,
             [self.microphone_name(), self.output_name()],
         );
         if let Some(recording) = self.check(started) {
@@ -297,6 +315,14 @@ impl State {
                 (&mut self.output, &self.devices.outputs),
             ] {
                 chosen.take_if(|name| !list.iter().any(|d| d.name == *name));
+            }
+            changed = true;
+        }
+        if let Some(answer) = self.asking.as_ref().and_then(Job::poll) {
+            self.asking = None;
+            self.notice = None;
+            if self.check(answer).is_some() && matches!(self.screen, Screen::Home) {
+                self.start_recording(tx);
             }
             changed = true;
         }

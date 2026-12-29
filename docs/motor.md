@@ -38,6 +38,8 @@ iOS: biblioteca estática arm64 para iPhone e simulador, iOS 16, também `armv8.
 pede iPhone 11 ou mais novo; nos anteriores o app grava e toca, e avisa que não transcreve. Só CPU,
 porque o iOS não deixa usar a GPU com o app em segundo plano.
 
+macOS: arm64, macOS 14.4, com a GPU (Metal) ligada; o `desktop/build.rs` compila junto com o app.
+
 ## CLI de bancada
 
 ```sh
@@ -95,6 +97,20 @@ motor compilado para arm64 e rodado pelo `adb shell` — **fora do app**, sem o 
 O texto saiu igual nas duas. A rodada de 6 threads começou com o aparelho mais quente, então parte
 da diferença pode ser aquecimento; mesmo assim não há motivo para passar das 4 que o app já usa. O
 celular estava no USB, carregando, e com outro app aberto. Aula de 90 min não foi medida.
+
+### No Mac: GPU ou processador (2026-12-28)
+
+Mac mini M2 Pro (10 núcleos, 32 GB, macOS 27.3), a palestra do Maringoni de 15 min, duas rodadas de cada, com
+o Mac em uso por outros processos. O tempo é o da transcrição; a primeira rodada com Metal levou mais 6 s
+para carregar.
+
+| Motor | Tempo | Tempo de processador | Memória do processo |
+|---|---|---|---|
+| Metal | 11,2 s / 10,0 s | cerca de 2 s | 291 a 305 MB |
+| Processador | 35,0 s / 34,2 s | cerca de 210 s | 445 MB |
+
+As 2 317 palavras saíram iguais; só os tempos de alguns trechos mudaram. O app usa Metal: é mais de três
+vezes mais rápido e deixa o processador livre durante uma chamada.
 
 ### Leitura da qualidade
 

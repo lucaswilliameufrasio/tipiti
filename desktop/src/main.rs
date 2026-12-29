@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use tipiti_desktop::capture::{self, Options, Recorder};
+use tipiti_desktop::capture::{self, Access, Options, Recorder};
 use tipiti_desktop::engine::{Engine, Outcome};
 use tipiti_desktop::store::{self, Lock, Store, Track};
 use tipiti_desktop::transcript::{self, clock};
@@ -118,15 +118,17 @@ fn main() -> Result<()> {
                     bail!("não há saída de som chamada {name}; veja `saidas`");
                 }
             }
+            let options = Options {
+                mic,
+                system: !sem_computador,
+                output: saida,
+            };
+            if capture::access(&options)? == Access::Undecided {
+                println!("Responda à pergunta do sistema para começar a gravar.");
+                capture::ask_access(&options)?;
+            }
             let (meta, dir) = store.create(titulo)?;
-            let recorder = match Recorder::start(
-                &dir,
-                Options {
-                    mic,
-                    system: !sem_computador,
-                    output: saida,
-                },
-            ) {
+            let recorder = match Recorder::start(&dir, options) {
                 Ok(recorder) => recorder,
                 Err(error) => {
                     std::fs::remove_dir_all(&dir)?;

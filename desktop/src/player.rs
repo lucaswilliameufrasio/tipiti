@@ -1,18 +1,16 @@
-//! Plays both tracks of a recording together through PipeWire.
-use crate::capture::{connect, format_pod};
+//! Plays both tracks of a recording together.
 use crate::store::{SAMPLE_RATE, SEGMENT_SAMPLES, Track, samples, segments};
-use anyhow::{Context, Result, anyhow};
-use pipewire as pw;
-use pw::properties::properties;
-use pw::spa;
-use pw::spa::pod::Pod;
+use anyhow::Result;
 use std::collections::VecDeque;
 use std::fs::File;
 use std::os::unix::fs::FileExt;
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, mpsc};
-use std::thread::JoinHandle;
+
+#[cfg_attr(target_os = "linux", path = "player/linux.rs")]
+#[cfg_attr(target_os = "macos", path = "player/macos.rs")]
+mod backend;
 
 /// Both tracks added up, read from anywhere.
 struct Mixer {
@@ -151,15 +149,9 @@ struct Shared {
     failed: AtomicBool,
 }
 
-enum Order {
-    Active(bool),
-    Quit,
-}
-
 pub struct Player {
     shared: Arc<Shared>,
-    orders: pw::channel::Sender<Order>,
-    thread: Option<JoinHandle<()>>,
+    output: backend::Output,
     total: u64,
 }
 
@@ -179,24 +171,10 @@ impl Player {
             speed: AtomicU32::new(100),
             failed: AtomicBool::new(false),
         });
-        let (orders, inbox) = pw::channel::channel();
-        let (ready, is_ready) = mpsc::channel();
-        let inside = shared.clone();
-        let thread = std::thread::Builder::new()
-            .name("tipiti-player".into())
-            .spawn(move || {
-                if let Err(error) = run(mixer, &inside, inbox, &ready) {
-                    let _ = ready.send(Err(error));
-                }
-                inside.playing.store(false, Ordering::Relaxed);
-            })?;
-        is_ready
-            .recv()
-            .unwrap_or_else(|_| Err(anyhow!("o som terminou antes de começar")))?;
+        let output = backend::Output::open(mixer, shared.clone())?;
         Ok(Self {
             shared,
-            orders,
-            thread: Some(thread),
+            output,
             total,
         })
     }
@@ -206,14 +184,14 @@ impl Player {
             self.seek(0);
         }
         self.shared.playing.store(on, Ordering::Relaxed);
-        let _ = self.orders.send(Order::Active(on));
+        self.output.active(on);
     }
 
     pub fn is_playing(&self) -> bool {
         self.shared.playing.load(Ordering::Relaxed)
     }
 
-    /// PipeWire went away while playing.
+    /// The sound system went away while playing.
     pub fn failed(&self) -> bool {
         self.shared.failed.load(Ordering::Relaxed)
     }
@@ -249,92 +227,7 @@ impl Player {
     }
 }
 
-impl Drop for Player {
-    fn drop(&mut self) {
-        let _ = self.orders.send(Order::Quit);
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-    }
-}
-
-fn run(
-    mixer: Mixer,
-    shared: &Arc<Shared>,
-    inbox: pw::channel::Receiver<Order>,
-    ready: &mpsc::Sender<Result<()>>,
-) -> Result<()> {
-    let (mainloop, core) = connect()?;
-    let _core = core
-        .add_listener_local()
-        .error({
-            let (mainloop, shared) = (mainloop.clone(), shared.clone());
-            move |id, _, _, _| {
-                if id == pw::core::PW_ID_CORE {
-                    shared.failed.store(true, Ordering::Relaxed);
-                    mainloop.quit();
-                }
-            }
-        })
-        .register();
-    let props = properties! {
-        *pw::keys::MEDIA_TYPE => "Audio",
-        *pw::keys::MEDIA_CATEGORY => "Playback",
-        *pw::keys::MEDIA_ROLE => "Music",
-        *pw::keys::APP_NAME => "Tipiti",
-        *pw::keys::NODE_NAME => "tipiti-player",
-    };
-    let stream = pw::stream::StreamRc::new(core.clone(), "Tipiti", props)?;
-    let _inbox = inbox.attach(mainloop.loop_(), {
-        let (mainloop, stream) = (mainloop.clone(), stream.clone());
-        move |order| match order {
-            Order::Active(on) => {
-                let _ = stream.set_active(on);
-            }
-            Order::Quit => mainloop.quit(),
-        }
-    });
-    let _stream = stream
-        .add_local_listener::<()>()
-        .process({
-            let shared = shared.clone();
-            let mut stretch = Stretch::at(0);
-            move |stream, _| {
-                let Some(mut buffer) = stream.dequeue_buffer() else {
-                    return;
-                };
-                let wanted = buffer.requested() as usize;
-                let Some(data) = buffer.datas_mut().first_mut() else {
-                    return;
-                };
-                let mut frames = 0;
-                if let Some(slice) = data.data() {
-                    let room = slice.len() / 2;
-                    frames = if wanted == 0 { room } else { wanted.min(room) };
-                    fill(&mixer, &shared, &mut stretch, &mut slice[..frames * 2]);
-                }
-                let chunk = data.chunk_mut();
-                *chunk.offset_mut() = 0;
-                *chunk.stride_mut() = 2;
-                *chunk.size_mut() = frames as u32 * 2;
-            }
-        })
-        .register()?;
-    let format = format_pod()?;
-    let mut params = [Pod::from_bytes(&format).context("formato de áudio inválido")?];
-    stream.connect(
-        spa::utils::Direction::Output,
-        None,
-        pw::stream::StreamFlags::AUTOCONNECT
-            | pw::stream::StreamFlags::MAP_BUFFERS
-            | pw::stream::StreamFlags::INACTIVE,
-        &mut params,
-    )?;
-    let _ = ready.send(Ok(()));
-    mainloop.run();
-    Ok(())
-}
-
+/// Writes the next samples as s16le.
 fn fill(mixer: &Mixer, shared: &Shared, stretch: &mut Stretch, out: &mut [u8]) {
     let seek = shared.seek.swap(NO_SEEK, Ordering::Relaxed);
     if seek != NO_SEEK {

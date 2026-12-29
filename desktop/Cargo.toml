@@ -9,7 +9,6 @@ clap = { version = "4.6.10", features = ["derive"] }
 ctrlc = "3.5.4"
 jiff = "1.1.1"
 libc = "0.2.192"
-pipewire = { version = "0.10.1", features = ["v0_3_49"] }
 rune = { git = "https://github.com/anomalyco/rune", rev = "3458ffb4d0e221a688368a8b9f0b9e6d72a5f90d", version = "0.0.1", features = ["native-file-dialog"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
@@ -22,3 +21,15 @@ cmake = "0.1.58"
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+pipewire = { version = "0.10.1", features = ["v0_3_49"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-audio-toolbox = "0.3"
+objc2-core-audio = "0.3"
+objc2-core-audio-types = "0.3"
+objc2-core-foundation = "0.3"
+objc2-foundation = "0.3"

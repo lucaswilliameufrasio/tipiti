@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 2026-12-28, com o iOS. O resto é de 2026-12-24 (qualidade em palestras reais no fim do dia). Evidências amarradas ao commit `c65653e`
+Última atualização: 2026-12-28, com o iOS e o macOS. O resto é de 2026-12-24 (qualidade em palestras reais no fim do dia). Evidências amarradas ao commit `c65653e`
 (`c65653eebbef7a88e897607b781759f3ecc7adf0`); o APK testado foi compilado desse código (depois dele
 só mudou documentação).
 
@@ -103,6 +103,7 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
     contra 4,6 s da versão só para este processador. Sem AVX2, o app avisa em vez de fechar.
   - ⬜ Pacote para outras distribuições (o do Arch compila na máquina de quem instala).
 - 🟡 **iOS:** funciona no simulador; falta um iPhone de verdade ([abaixo](#ios-no-simulador-2026-12-28)).
+- 🟡 **macOS:** abre, transcreve e lê; a gravação ainda não foi testada ([abaixo](#macos-2026-12-28)).
 
 ## Num celular de verdade (2026-12-25)
 
@@ -141,6 +142,26 @@ para o início. Conferido também no emulador Android (API 35, APK release): lem
 parar, abrir, voltar, toque longo para corrigir, arquivo de modelo recusado e 20 toques seguidos em
 Transcrever e Cancelar com o progresso correndo, sem perder nenhum.
 
+## macOS (2026-12-28)
+
+Mac mini M2 Pro, macOS 27.3. Mesmas telas do Linux; `scripts/build-macos-app.sh` monta o `Tipiti.app`.
+
+- ✅ Compila sem avisos do clippy e passa nos 39 testes, no Mac e no Linux.
+- ✅ No app de verdade, com uma palestra colocada na pasta de gravações: importar o modelo, transcrever as
+  duas faixas, ouvir a partir de um trecho, pausar, mudar a velocidade, buscar, corrigir, exportar TXT,
+  Markdown e SRT, e mandar para a Lixeira do Finder. Os seletores de arquivo abriram, mas a escolha do
+  arquivo foi feita pelo programa de teste.
+- ✅ Lista os microfones e as saídas do sistema, com o padrão marcado.
+- 🟡 Som do computador negado: o app avisa onde ligar e não começa. A resposta do macOS foi simulada.
+- ⬜ **Gravar.** O macOS só libera com alguém na tela para aceitar as permissões, e isso ainda não foi feito.
+  Faltam: as duas faixas, a saída escolhida e a padrão, a troca da saída ou a retirada de um aparelho no
+  meio, a duração contra o relógio, a pausa, fechar gravando e as permissões negadas de verdade.
+- ⬜ Baixar o modelo pelo app no Mac, e uma chamada real.
+
+A gravação do som usa um *process tap* do Core Audio, que só copia o que os apps mandam para a saída. O aviso
+de permissão do som do computador usa funções internas do macOS (TCC), porque não há uma pública. Se a
+Apple as tirar, o app grava do mesmo jeito, mas sem o aviso: uma permissão negada vira silêncio.
+
 ## Não testado
 
 - RAM em aparelhos de 4 GB ou menos, bateria fora do carregador, e se fabricantes que matam apps em
@@ -162,6 +183,7 @@ Transcrever e Cancelar com o progresso correndo, sem perder nenhum.
 ## Próximos passos
 
 - Teste num Android físico: gravação longa na bateria, e transcrição de uma aula de 90 min medida (tempo, bateria, temperatura).
+- No Mac: aceitar as permissões, testar a gravação com tons e depois uma chamada com fone.
 - Teste num iPhone: gravação longa bloqueada, ligação no meio e transcrição em segundo plano.
 - Som de outros apps no celular, a decidir. No Android dá para captar mídia (vídeo, música) com
   `MediaProjection`, mas não o som que o app marca como chamada, e durante uma chamada o microfone costuma
