@@ -3,6 +3,7 @@
 pub mod capture;
 pub mod engine;
 pub mod export;
+pub mod flac;
 pub mod job;
 pub mod model;
 pub mod player;

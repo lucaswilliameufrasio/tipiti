@@ -1,4 +1,5 @@
 //! Recordings on disk, in the format of docs/formato-gravacao.md.
+use crate::flac::Segment;
 use crate::transcript::write_whole;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -183,12 +184,15 @@ fn read_meta(dir: &Path) -> Option<Meta> {
     (meta.version == 1).then_some(meta)
 }
 
-/// Segment files of a track, in order, stopping at the first missing number.
+/// Audio files of a track, in order, stopping at the first missing number.
+/// The `.pcm` counts while there is also a `.flac` of it (see `flac`).
 pub fn segments(dir: &Path, track: Track) -> Vec<PathBuf> {
-    (0..)
-        .map(|i| dir.join(segment_name(track, i)))
-        .take_while(|p| p.exists())
-        .collect()
+    let file = |i| {
+        let raw = dir.join(segment_name(track, i));
+        let packed = raw.with_extension("flac");
+        [raw, packed].into_iter().find(|p| p.exists())
+    };
+    (0..).map_while(file).collect()
 }
 
 pub fn segment_name(track: Track, index: u32) -> String {
@@ -198,8 +202,8 @@ pub fn segment_name(track: Track, index: u32) -> String {
 pub fn samples(dir: &Path, track: Track) -> u64 {
     segments(dir, track)
         .iter()
-        .filter_map(|p| fs::metadata(p).ok())
-        .map(|m| m.len() / 2)
+        .filter_map(|p| Segment::open(p).ok())
+        .map(|s| s.samples())
         .sum()
 }
 

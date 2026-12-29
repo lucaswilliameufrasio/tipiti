@@ -158,7 +158,46 @@ fn index(s: &State) -> El {
         .min_h(0.0)
         .scroll(ScrollSpec::default())
         .children(rows);
-    col().grow(1.0).min_w(0.0).child(title).child(list)
+    let mut index = col().grow(1.0).min_w(0.0).child(title).child(list);
+    if s.packing.is_some() || s.unpacked().0 > 0 {
+        index = index.child(pack_strip(s));
+    }
+    index
+}
+
+/// Offers to pack the recordings made before packing was automatic.
+fn pack_strip(s: &State) -> El {
+    let strip = row()
+        .key("pack")
+        .w_full()
+        .pt(16.0)
+        .gap(18.0)
+        .items_center()
+        .border_sides([1.0, 0.0, 0.0, 0.0], line());
+    let message = |t: String| {
+        text(t)
+            .font(body(14.0, 400.0).lh(20.0))
+            .color(muted())
+            .wrap()
+            .grow(1.0)
+            .min_w(0.0)
+    };
+    if let Some(job) = &s.packing {
+        return strip
+            .child(message(format!("Compactando o áudio · {}%", job.percent())))
+            .child(progress(job.percent(), 180.0));
+    }
+    let (count, bytes) = s.unpacked();
+    let which = match count {
+        1 => "1 gravação já transcrita ocupa".to_owned(),
+        n => format!("{n} gravações já transcritas ocupam"),
+    };
+    strip
+        .child(message(format!(
+            "{which} {}. Compactar não muda o som.",
+            size(bytes)
+        )))
+        .child(outlined("pack-start", "Compactar").on_press(State::pack))
 }
 
 fn entry(s: &State, item: &Item) -> El {

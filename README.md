@@ -102,6 +102,7 @@ cargo run --release -- saidas                # saídas de som, para gravar --sai
 cargo run --release -- gravar                # microfone + som do computador, até Ctrl+C
 cargo run --release -- transcrever <id> --modelo modelo.gguf
 cargo run --release -- ler <id>
+cargo run --release -- compactar             # áudio já transcrito em FLAC, sem perda
 cargo test && cargo clippy --all-targets
 cargo run -- --scene leitura --snap tela.png --settle   # print de uma tela, sem abrir janela
 ```

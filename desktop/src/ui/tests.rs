@@ -208,3 +208,24 @@ fn a_recording_goes_to_the_trash_only_after_a_yes() {
     click(&mut rt, "button", "Mandar");
     assert!(!dir.exists() && shows(&rt, "Nenhuma gravação ainda"));
 }
+
+#[test]
+fn packs_older_recordings_when_asked_and_still_plays_them() {
+    let (_tmp, mut rt) = recorded();
+    let dir = rt.state.items[0].dir.clone();
+    assert!(shows(&rt, "1 gravação já transcrita ocupa menos de 1 MB"));
+    click(&mut rt, "button", "Compactar");
+    while rt.state.packing.is_some() {
+        rt.update(|s, tx| {
+            s.poll(tx);
+        });
+        std::thread::yield_now();
+    }
+    rt.invalidate();
+    settle(&mut rt);
+    assert!(!dir.join("mic-0000.pcm").exists() && dir.join("mic-0000.flac").exists());
+    assert!(shows(&rt, "Áudio compactado") && !shows(&rt, "já transcrita ocupa"));
+    assert_eq!(rt.state.items[0].duration_ms, 20_000);
+    click(&mut rt, "button", "Abrir: Aula");
+    assert!(shows(&rt, "mata siliar"));
+}

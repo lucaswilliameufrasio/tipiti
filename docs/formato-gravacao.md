@@ -42,6 +42,21 @@ ter uma segunda faixa, o som do computador:
 - O motor lê os arquivos em ordem e para no primeiro número que faltar. Um byte ímpar no fim
   (escrita cortada no meio de uma amostra) é ignorado.
 
+### Áudio compactado (só no computador)
+
+Quando as duas faixas terminam de ser transcritas, cada `mic-NNNN.pcm` e `sys-NNNN.pcm` vira um `.flac` de
+mesmo nome: as mesmas amostras, em cerca de 60% do espaço. Gravações antigas só mudam a pedido, pelo botão
+"Compactar" ou por `tipiti compactar [id]`.
+
+- O `.flac` é escrito como `.flac.part`, vai para o disco, é lido de volta e comparado com o original. Só
+  então ganha o nome final, e só depois o `.pcm` é apagado.
+- Se os dois existem (o app parou no meio), vale o `.pcm`, e a próxima compactação refaz o `.flac`.
+- É um FLAC comum, 16 kHz mono 16 bits, com blocos de 4096 amostras e um índice (`SEEKTABLE`) com todos os
+  blocos. O player decodifica só o bloco que precisa, e recusa um arquivo sem esse índice.
+- O motor só lê `.pcm`. Para transcrever de novo, apague `transcript/` (e `transcript-sys/`): o app
+  descompacta antes e compacta depois.
+- Um processo por vez mexe em cada gravação, com uma trava (`flock`) na própria pasta.
+
 ## Transcrição
 
 - `plan.txt`: `tipiti-plan 1`, `samples <N>` e uma linha `<início> <fim>` (em amostras) por bloco.

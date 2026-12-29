@@ -105,6 +105,10 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
     continua servindo quando não há placa ou ela falha ([motor.md](motor.md)). Só testado com NVIDIA.
   - ✅ Executável compilado para ocupar menos: 54 MB em vez de 81. Os programas da placa de vídeo somam 38 MB,
     e o total fica em 92 MB.
+  - ✅ Áudio compactado sem perda (FLAC) depois de transcrever, e botão para as gravações antigas. Com 30 min de
+    palestra (duas faixas de 15), 57,6 MB viraram 35 MB, e os 8 arquivos voltaram idênticos pelo `flac` oficial.
+    Transcrever de novo a partir do compactado deu o mesmo texto. Um app interrompido no meio não perde
+    áudio (25 mortes com `kill -9` em pontos diferentes, nenhum arquivo perdido) e um arquivo corrompido vira erro.
   - ⬜ Pacote para outras distribuições (o do Arch compila na máquina de quem instala).
 - 🟡 **iOS:** funciona no simulador; falta um iPhone de verdade ([abaixo](#ios-no-simulador-2026-12-28)).
 - 🟡 **macOS:** abre, transcreve e lê; a gravação ainda não foi testada ([abaixo](#macos-2026-12-28)).
@@ -161,6 +165,7 @@ Mac mini M2 Pro, macOS 27.3. Mesmas telas do Linux; `scripts/build-macos-app.sh`
   Faltam: as duas faixas, a saída escolhida e a padrão, a troca da saída ou a retirada de um aparelho no
   meio, a duração contra o relógio, a pausa, fechar gravando e as permissões negadas de verdade.
 - ⬜ Baixar o modelo pelo app no Mac, com a porcentagem andando na tela, e uma chamada real.
+- ⬜ A compactação do áudio, que só foi testada no Linux.
 - ⬜ O app compilado com as otimizações de tamanho e com a volta para o processador se a GPU falhar.
 
 A gravação do som usa um *process tap* do Core Audio, que só copia o que os apps mandam para a saída. O aviso

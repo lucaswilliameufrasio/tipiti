@@ -11,6 +11,7 @@ mod theme;
 use crate::capture::{self, Access, Device, Devices, Options};
 use crate::engine::{Engine, Outcome};
 use crate::export::{self, Format};
+use crate::flac;
 use crate::job::{Control, Job, Wake};
 use crate::model::{self, Installed};
 use crate::store::{self, Lock, Meta, Store, Track};
@@ -31,6 +32,8 @@ pub struct Item {
     pub done: usize,
     pub planned: usize,
     pub lock: Lock,
+    /// Bytes of audio already transcribed and not packed yet.
+    pub unpacked: u64,
 }
 
 impl Item {
@@ -72,6 +75,8 @@ pub struct State {
     asking: Option<Job<()>>,
     transcribing: Option<(String, Job<Outcome>)>,
     queue: VecDeque<String>,
+    /// Packing older recordings; new ones are packed after transcribing.
+    packing: Option<Job<u64>>,
     has_model: bool,
     /// Someone asked to transcribe without the model installed.
     needs_model: bool,
@@ -99,6 +104,7 @@ impl State {
             asking: None,
             transcribing: None,
             queue: VecDeque::new(),
+            packing: None,
             needs_model: false,
             installing: None,
             trashing: None,
@@ -118,6 +124,7 @@ impl State {
             Item {
                 duration_ms: store::duration_ms(&dir) as i64,
                 lock: store::lock_state(&dir),
+                unpacked: flac::unpacked(&dir),
                 meta,
                 dir,
                 done,
@@ -231,6 +238,42 @@ impl State {
         }
     }
 
+    /// Recordings that can be packed, and the bytes of their audio.
+    fn unpacked(&self) -> (usize, u64) {
+        let sizes = self.items.iter().map(|i| i.unpacked).filter(|b| *b > 0);
+        sizes.fold((0, 0), |(n, sum), bytes| (n + 1, sum + bytes))
+    }
+
+    fn pack(&mut self) {
+        if self.packing.is_some() {
+            return;
+        }
+        let total = self.unpacked().1;
+        let dirs: Vec<PathBuf> = self
+            .items
+            .iter()
+            .filter(|i| i.unpacked > 0)
+            .map(|i| i.dir.clone())
+            .collect();
+        let job = Job::start(self.wake.clone(), move |control| {
+            let (mut done, mut freed) = (0, 0);
+            let mut failed = None;
+            for dir in dirs.iter().filter(|d| d.exists()) {
+                let packed = flac::pack(dir, &mut |bytes| {
+                    done += bytes;
+                    control.progress(done as f64 / total.max(1) as f64);
+                });
+                // One that fails does not hold the others back.
+                match packed {
+                    Ok(bytes) => freed += bytes,
+                    Err(e) => failed = Some(e),
+                }
+            }
+            failed.map_or(Ok(freed), Err)
+        });
+        self.packing = self.check(job);
+    }
+
     fn trash(&mut self, id: &str) {
         self.trashing = None;
         let trashed = self.store.trash(id);
@@ -335,6 +378,19 @@ impl State {
                 self.next_transcription();
             }
         }
+        if let Some(job) = &self.packing {
+            changed = true;
+            if let Some(result) = job.poll() {
+                self.packing = None;
+                if let Some(freed) = self.check(result) {
+                    self.notice = Some(format!(
+                        "Áudio compactado: {} liberados. O som continua o mesmo.",
+                        size(freed)
+                    ));
+                }
+                self.refresh();
+            }
+        }
         if let Some(job) = &self.installing {
             changed = true;
             if let Some(result) = job.poll() {
@@ -375,6 +431,15 @@ impl State {
     }
 }
 
+/// "230 MB".
+fn size(bytes: u64) -> String {
+    match bytes {
+        0..1_000_000 => "menos de 1 MB".into(),
+        1_000_000..1_000_000_000 => format!("{} MB", bytes / 1_000_000),
+        _ => format!("{:.1} GB", bytes as f64 / 1e9).replace('.', ","),
+    }
+}
+
 fn transcribe(model: &Path, dir: &Path, control: &Control) -> Result<Outcome> {
     let tracks: Vec<Track> = Track::ALL
         .into_iter()
@@ -383,6 +448,7 @@ fn transcribe(model: &Path, dir: &Path, control: &Control) -> Result<Outcome> {
     if tracks.is_empty() {
         return Err(anyhow!("Essa gravação não tem áudio."));
     }
+    flac::unpack(dir)?;
     let mut engine = Engine::open(model, 0)?;
     for (i, track) in tracks.iter().enumerate() {
         let mut progress = |p: crate::engine::Progress| {
@@ -394,6 +460,10 @@ fn transcribe(model: &Path, dir: &Path, control: &Control) -> Result<Outcome> {
         {
             return Ok(Outcome::Cancelled);
         }
+    }
+    // The text is ready either way; what is left unpacked shows on the list.
+    if let Err(e) = flac::pack(dir, &mut |_| {}) {
+        eprintln!("tipiti: o áudio ficou sem compactar: {e:#}");
     }
     Ok(Outcome::Done)
 }

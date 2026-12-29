@@ -2,12 +2,13 @@
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tipiti_desktop::capture::{self, Access, Options, Recorder};
 use tipiti_desktop::engine::{Engine, Outcome};
+use tipiti_desktop::flac;
 use tipiti_desktop::store::{self, Lock, Store, Track};
 use tipiti_desktop::transcript::{self, clock};
 use tipiti_desktop::ui;
@@ -55,6 +56,8 @@ enum Command {
         #[arg(long, default_value_t = 0)]
         threads: i32,
     },
+    /// Compacta sem perda o áudio já transcrito; sem `id`, o de todas as gravações
+    Compactar { id: Option<String> },
     /// Mostra a transcrição
     Ler { id: String },
 }
@@ -68,6 +71,18 @@ fn print_devices(devices: &[capture::Device]) {
             device.name
         );
     }
+}
+
+fn pack(dir: &Path) -> Result<()> {
+    let freed = flac::pack(dir, &mut |_| {})?;
+    if freed > 0 {
+        println!(
+            "Áudio compactado em {}: {:.1} MB liberados.",
+            dir.display(),
+            freed as f64 / 1e6
+        );
+    }
+    Ok(())
 }
 
 fn main() -> Result<()> {
@@ -196,6 +211,12 @@ fn main() -> Result<()> {
             if tracks.is_empty() {
                 bail!("não há áudio em {}", dir.display());
             }
+            flac::unpack(&dir)?;
+            let (done, planned) = store::blocks(&dir);
+            if done >= planned {
+                println!("Essa gravação já está transcrita.");
+                return pack(&dir);
+            }
             let mut engine =
                 Engine::open(&modelo.unwrap_or_else(|| store.default_model()), threads)?;
             for track in tracks {
@@ -216,6 +237,16 @@ fn main() -> Result<()> {
                     );
                     return Ok(());
                 }
+            }
+            pack(&dir)?;
+        }
+        Command::Compactar { id } => {
+            let dirs = match id {
+                Some(id) => vec![store.path(&id)?],
+                None => store.list()?.into_iter().map(|(_, dir)| dir).collect(),
+            };
+            for dir in dirs {
+                pack(&dir)?;
             }
         }
         Command::Ler { id } => {

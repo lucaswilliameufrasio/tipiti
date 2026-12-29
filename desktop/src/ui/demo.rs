@@ -15,6 +15,7 @@ pub const SCENES: &[Scene] = &[
     ("microfones", microphones),
     ("saidas", outputs),
     ("corrigindo", correcting),
+    ("compactar", unpacked),
 ];
 
 const DAY: i64 = 86_400_000;
@@ -42,6 +43,7 @@ fn item(
         done,
         planned,
         lock: Lock::None,
+        unpacked: 0,
     }
 }
 
@@ -83,6 +85,13 @@ pub fn home(s: &mut State) {
             device("hdmi", "Monitor, HDMI digital", false),
         ],
     };
+}
+
+pub fn unpacked(s: &mut State) {
+    home(s);
+    for i in [1, 4, 5] {
+        s.items[i].unpacked = s.items[i].duration_ms as u64 * 64;
+    }
 }
 
 pub fn empty(s: &mut State) {

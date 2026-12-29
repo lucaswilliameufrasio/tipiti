@@ -1,9 +1,8 @@
 //! Plays both tracks of a recording together.
-use crate::store::{SAMPLE_RATE, SEGMENT_SAMPLES, Track, samples, segments};
+use crate::flac::{Segment, open_track};
+use crate::store::{SAMPLE_RATE, SEGMENT_SAMPLES, Track};
 use anyhow::Result;
 use std::collections::VecDeque;
-use std::fs::File;
-use std::os::unix::fs::FileExt;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -14,24 +13,19 @@ mod backend;
 
 /// Both tracks added up, read from anywhere.
 struct Mixer {
-    tracks: Vec<Vec<File>>,
+    tracks: Vec<Vec<Segment>>,
     total: u64,
 }
 
 impl Mixer {
     fn open(dir: &Path) -> Result<Self> {
-        let mut tracks = Vec::new();
-        for track in Track::ALL {
-            tracks.push(
-                segments(dir, track)
-                    .into_iter()
-                    .map(File::open)
-                    .collect::<Result<_, _>>()?,
-            );
-        }
-        let total = Track::ALL
+        let tracks = Track::ALL
             .iter()
-            .map(|t| samples(dir, *t))
+            .map(|t| open_track(dir, *t))
+            .collect::<Result<Vec<_>>>()?;
+        let total = tracks
+            .iter()
+            .map(|files| files.iter().map(Segment::samples).sum())
             .max()
             .unwrap_or(0);
         Ok(Self { tracks, total })
@@ -42,7 +36,7 @@ impl Mixer {
         out.fill(0.0);
         let skip = (-start).clamp(0, out.len() as i64) as usize;
         let out = &mut out[skip..];
-        let mut bytes = vec![0; out.len() * 2];
+        let mut samples = vec![0; out.len()];
         for files in &self.tracks {
             let mut at = start.max(0) as u64;
             let mut done = 0;
@@ -52,18 +46,12 @@ impl Mixer {
                 };
                 let inside = at % SEGMENT_SAMPLES;
                 let want = ((SEGMENT_SAMPLES - inside) as usize).min(out.len() - done);
-                let n = file
-                    .read_at(&mut bytes[..want * 2], inside * 2)
-                    .unwrap_or(0)
-                    / 2;
+                let n = file.read(inside, &mut samples[..want]).unwrap_or(0);
                 if n == 0 {
                     break;
                 }
-                for (o, s) in out[done..]
-                    .iter_mut()
-                    .zip(bytes[..n * 2].as_chunks::<2>().0)
-                {
-                    *o += f32::from(i16::from_le_bytes(*s));
+                for (o, s) in out[done..].iter_mut().zip(&samples[..n]) {
+                    *o += f32::from(*s);
                 }
                 done += n;
                 at += n as u64;
