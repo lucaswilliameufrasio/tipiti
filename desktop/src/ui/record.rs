@@ -182,7 +182,8 @@ pub fn view(r: &Recording, cx: &mut Cx<State>) -> El {
     let header = row()
         .w_full()
         .h(62.0)
-        .px(26.0)
+        .pl(bar_margin(cx, 26.0))
+        .pr(26.0)
         .gap(24.0)
         .items_center()
         .fill(panel())
@@ -192,7 +193,7 @@ pub fn view(r: &Recording, cx: &mut Cx<State>) -> El {
         .child(text("/  Captura").font(body(14.0, 400.0)).color(soft()))
         .child(spacer())
         .child(local_only(soft()))
-        .child(window_controls(paper(), border()));
+        .children(window_controls(paper(), border()));
     let main = col()
         .w_full()
         .grow(1.0)

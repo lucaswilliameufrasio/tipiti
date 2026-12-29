@@ -196,7 +196,7 @@ pub fn view(s: &State, r: &Reader, cx: &mut Cx<State>) -> El {
     let mut header = row()
         .w_full()
         .h(74.0)
-        .pl(48.0)
+        .pl(bar_margin(cx, 48.0))
         .pr(24.0)
         .gap(26.0)
         .items_center()
@@ -232,7 +232,7 @@ pub fn view(s: &State, r: &Reader, cx: &mut Cx<State>) -> El {
             .child(icon(DOWN, 16.0).color(ink()))
             .on_press(|s: &mut State| s.menu = Some(Menu::Export)),
         )
-        .child(window_controls(ink(), line()));
+        .children(window_controls(ink(), line()));
     if s.menu == Some(Menu::Export) {
         let item = |f: Format| {
             menu_item(f.extension(), f.label(), false)

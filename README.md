@@ -7,9 +7,9 @@ celular (Android ou iPhone) ou no computador (Linux ou macOS), onde também grav
 Não tem conta, nuvem nem telemetria: a internet só é usada uma vez, para baixar o modelo de fala.
 
 > Estado: MVP para Android, testado em emulador e num celular (POCO F5 Pro), e versão para Linux com
-> pacote para Arch, testada com som simulado e ainda sem chamada real. A versão para macOS abre,
-> transcreve e toca, mas a gravação ainda não foi testada. A versão para iOS funciona no simulador e
-> ainda não rodou num iPhone. Não está em nenhuma loja. Veja [docs/progresso.md](docs/progresso.md).
+> pacote para Arch, testada com som simulado e ainda sem chamada real. A versão para macOS gravou e
+> transcreveu uma chamada de verdade, com fone. A versão para iOS funciona no simulador e ainda não
+> rodou num iPhone. Não está em nenhuma loja. Veja [docs/progresso.md](docs/progresso.md).
 
 ## Como é
 

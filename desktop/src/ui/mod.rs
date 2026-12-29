@@ -19,7 +19,8 @@ use anyhow::{Result, anyhow};
 use reader::Reader;
 use record::Recording;
 use rune::{
-    AppSpec, Cx, El, FileDialogOptions, Key, KeyEvent, TextEdit, Titlebar, Tx, col, icon, row, text,
+    AppSpec, Cx, El, FileDialogOptions, Key, KeyEvent, Label, TextEdit, Titlebar, Tx, col, icon,
+    row, text,
 };
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -488,9 +489,15 @@ fn on_key(s: &mut State, key: &KeyEvent, tx: &mut Tx) -> bool {
     true
 }
 
+/// macOS keeps its own window buttons, on the left where people look for them.
+const SYSTEM_CONTROLS: bool = cfg!(target_os = "macos");
+
 /// Window buttons, drawn by us because the title bar is part of the design.
-fn window_controls(color: rune::Color, divider: rune::Color) -> El {
-    row()
+fn window_controls(color: rune::Color, divider: rune::Color) -> Option<El> {
+    if SYSTEM_CONTROLS {
+        return None;
+    }
+    let controls = row()
         .gap(6.0)
         .pl(18.0)
         .items_center()
@@ -506,7 +513,50 @@ fn window_controls(color: rune::Color, divider: rune::Color) -> El {
         .child(
             icon_button("close", "Fechar", CLOSE, 18.0, color)
                 .on_press(|_: &mut State, tx: &mut Tx| tx.close_window()),
-        )
+        );
+    Some(controls)
+}
+
+/// Left margin of the title bar, clear of the system's window buttons.
+fn bar_margin(cx: &Cx<State>, margin: f32) -> f32 {
+    match cx.titlebar_inset() {
+        0.0 => margin,
+        inset => margin.max(inset + 24.0),
+    }
+}
+
+/// Rune's own words, in the menu bar and in the menu of a text field.
+fn label(label: Label<'_>) -> Option<String> {
+    let words = match label {
+        Label::Cut => "Recortar",
+        Label::Copy => "Copiar",
+        Label::Paste => "Colar",
+        Label::SelectAll => "Selecionar Tudo",
+        Label::Undo => "Desfazer",
+        Label::Redo => "Refazer",
+        Label::Menu("Edit") => "Editar",
+        Label::Menu("Window") => "Janela",
+        Label::Minimize => "Minimizar",
+        Label::Zoom => "Zoom",
+        Label::Close => "Fechar",
+        Label::BringAllToFront => "Trazer Todas para a Frente",
+        Label::StartDictation => "Iniciar Ditado…",
+        Label::EmojiAndSymbols => "Emoji e Símbolos",
+        Label::SpellingAndGrammar => "Ortografia e Gramática",
+        Label::CheckSpellingWhileTyping => "Verificar Ortografia ao Digitar",
+        Label::Substitutions => "Substituições",
+        Label::SmartQuotes => "Aspas Inteligentes",
+        Label::SmartDashes => "Travessões Inteligentes",
+        Label::TextReplacement => "Substituição de Texto",
+        Label::About(app) => return Some(format!("Sobre o {app}")),
+        Label::Services => "Serviços",
+        Label::Hide(app) => return Some(format!("Ocultar {app}")),
+        Label::HideOthers => "Ocultar Outros",
+        Label::ShowAll => "Mostrar Tudo",
+        Label::Quit(app) => return Some(format!("Encerrar {app}")),
+        _ => return None,
+    };
+    Some(words.into())
 }
 
 fn notice(message: &str) -> El {
@@ -583,14 +633,18 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         Screen::Reader(reader) => reader::view(s, reader, cx),
     };
     let dark = matches!(s.screen, Screen::Recording(_));
-    let mut root = col()
+    let root = col()
         .w_full()
         .h_full()
+        .pt(cx.full_screen_top_inset())
         .fill(if dark { ink() } else { white() });
-    if let Some(message) = &s.notice {
-        root = root.child(notice(message));
+    // At the top it would sit under the system's window buttons.
+    let notice = s.notice.as_deref().map(notice);
+    if SYSTEM_CONTROLS {
+        root.child(screen).children(notice)
+    } else {
+        root.children(notice).child(screen)
     }
-    root.child(screen)
 }
 
 const FONTS: &[&[u8]] = &[
@@ -605,6 +659,7 @@ const SCENES: &[(&str, fn(&mut State))] = &[];
 
 /// Runs until the window closes.
 pub fn run(store: Store) -> Result<()> {
+    rune::set_labels(label);
     let spec = AppSpec::<State> {
         min_size: Some((960.0, 640.0)),
         scenes: SCENES,
@@ -622,7 +677,11 @@ pub fn run(store: Store) -> Result<()> {
     };
     spec.with_state(State::new(store))
         .app_id("app.tipiti")
-        .titlebar(Titlebar::new(74.0).own_frame(true).controls(false))
+        .titlebar(
+            Titlebar::new(74.0)
+                .own_frame(true)
+                .controls(SYSTEM_CONTROLS),
+        )
         .tab_visits_controls(true)
         .on_close(|s: &mut State, _| s.close())
         .try_run()

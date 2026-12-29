@@ -52,6 +52,14 @@ fn main() {
             build.join("transcribe/ggml/src/ggml-metal").display()
         );
         println!("cargo:rustc-link-lib=static=ggml-metal");
+        // The engine's `@available` checks call a function that link-time
+        // optimization drops from Rust's standard library.
+        let runtime = std::process::Command::new("clang")
+            .arg("--print-file-name=libclang_rt.osx.a")
+            .output()
+            .expect("clang, from Xcode");
+        let runtime = String::from_utf8(runtime.stdout).expect("a path");
+        println!("cargo:rustc-link-arg={}", runtime.trim());
         for framework in ["Accelerate", "Foundation", "Metal", "MetalKit"] {
             println!("cargo:rustc-link-lib=framework={framework}");
         }

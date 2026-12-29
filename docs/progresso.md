@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 2026-12-28, com o iOS e o macOS. O resto é de 2026-12-24 (qualidade em palestras reais no fim do dia). Evidências amarradas ao commit `c65653e`
+Última atualização: 2026-12-28, com o iOS; o macOS é de 2026-12-29. O resto é de 2026-12-24 (qualidade em palestras reais no fim do dia). Evidências amarradas ao commit `c65653e`
 (`c65653eebbef7a88e897607b781759f3ecc7adf0`); o APK testado foi compilado desse código (depois dele
 só mudou documentação).
 
@@ -111,7 +111,7 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
     áudio (25 mortes com `kill -9` em pontos diferentes, nenhum arquivo perdido) e um arquivo corrompido vira erro.
   - ⬜ Pacote para outras distribuições (o do Arch compila na máquina de quem instala).
 - 🟡 **iOS:** funciona no simulador; falta um iPhone de verdade ([abaixo](#ios-no-simulador-2026-12-28)).
-- 🟡 **macOS:** abre, transcreve e lê; a gravação ainda não foi testada ([abaixo](#macos-2026-12-28)).
+- 🟡 **macOS:** grava, transcreve e lê; faltam os casos de troca de aparelho e uma reunião longa ([abaixo](#macos-2026-12-28)).
 
 ## Num celular de verdade (2026-12-25)
 
@@ -154,19 +154,24 @@ Transcrever e Cancelar com o progresso correndo, sem perder nenhum.
 
 Mac mini M2 Pro, macOS 27.3. Mesmas telas do Linux; `scripts/build-macos-app.sh` monta o `Tipiti.app`.
 
-- ✅ Compila sem avisos do clippy e passa nos 39 testes, no Mac e no Linux.
+- ✅ Compila sem avisos do clippy e passa nos 45 testes, no Mac e no Linux.
 - ✅ No app de verdade, com uma palestra colocada na pasta de gravações: importar o modelo, transcrever as
   duas faixas, ouvir a partir de um trecho, pausar, mudar a velocidade, buscar, corrigir, exportar TXT,
   Markdown e SRT, e mandar para a Lixeira do Finder. Os seletores de arquivo abriram, mas a escolha do
   arquivo foi feita pelo programa de teste.
 - ✅ Lista os microfones e as saídas do sistema, com o padrão marcado.
 - 🟡 Som do computador negado: o app avisa onde ligar e não começa. A resposta do macOS foi simulada.
-- ⬜ **Gravar.** O macOS só libera com alguém na tela para aceitar as permissões, e isso ainda não foi feito.
-  Faltam: as duas faixas, a saída escolhida e a padrão, a troca da saída ou a retirada de um aparelho no
-  meio, a duração contra o relógio, a pausa, fechar gravando e as permissões negadas de verdade.
-- ⬜ Baixar o modelo pelo app no Mac, com a porcentagem andando na tela, e uma chamada real.
-- ⬜ A compactação do áudio, que só foi testada no Linux.
-- ⬜ O app compilado com as otimizações de tamanho e com a volta para o processador se a GPU falhar.
+- ✅ **Chamada de verdade, com fone (2026-12-29).** Feita e conferida pelo dono do projeto: as vozes saíram
+  separadas em "Eu" e "Os outros" e a transcrição errou uma palavra.
+- ✅ Duração: numa gravação de 5min27, as duas faixas têm 327 s, o mesmo que o relógio marcou.
+- ⬜ Ainda na gravação: escolher outra saída, trocar a saída ou retirar um aparelho no meio, a pausa, fechar
+  gravando, as permissões negadas de verdade e uma reunião longa.
+- ⬜ Baixar o modelo pelo app no Mac, com a porcentagem andando na tela.
+- ✅ Botões de janela do próprio macOS, à esquerda, com tela cheia pelo botão verde. O menu do topo da tela está em
+  português, menos "Services", "Hide Others" e "Show All", que o Rune não deixa traduzir nesta versão.
+- ✅ O app compilado com as otimizações de tamanho (de 70 MB para 46 MB): transcreveu duas faixas de 2 min em 9 s
+  pela GPU e compactou o áudio.
+- ⬜ A volta para o processador se a GPU falhar, que só foi testada no Linux.
 
 A gravação do som usa um *process tap* do Core Audio, que só copia o que os apps mandam para a saída. O aviso
 de permissão do som do computador usa funções internas do macOS (TCC), porque não há uma pública. Se a
@@ -193,7 +198,7 @@ Apple as tirar, o app grava do mesmo jeito, mas sem o aviso: uma permissão nega
 ## Próximos passos
 
 - Teste num Android físico: gravação longa na bateria, e transcrição de uma aula de 90 min medida (tempo, bateria, temperatura).
-- No Mac: aceitar as permissões, testar a gravação com tons e depois uma chamada com fone.
+- No Mac: trocar de fone ou de saída no meio de uma gravação, e uma reunião longa.
 - Teste num iPhone: gravação longa bloqueada, ligação no meio e transcrição em segundo plano.
 - Som de outros apps no celular, a decidir. No Android dá para captar mídia (vídeo, música) com
   `MediaProjection`, mas não o som que o app marca como chamada, e durante uma chamada o microfone costuma

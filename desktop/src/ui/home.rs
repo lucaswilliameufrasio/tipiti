@@ -61,7 +61,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let header = row()
         .w_full()
         .h(74.0)
-        .pl(48.0)
+        .pl(bar_margin(cx, 48.0))
         .pr(24.0)
         .gap(26.0)
         .items_center()
@@ -70,7 +70,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         .child(brand(accent(), ink()))
         .child(spacer())
         .child(local_only(muted()))
-        .child(window_controls(ink(), line()));
+        .children(window_controls(ink(), line()));
     let main = row()
         .w_full()
         .grow(1.0)
