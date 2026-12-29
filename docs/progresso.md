@@ -101,6 +101,10 @@ Legenda: ✅ feito e verificado · 🟡 feito, verificado só em parte · ⬜ n�
   - ⬜ Com caixa de som em vez de fone, o microfone também ouve os outros e a fala pode sair repetida.
   - ✅ Motor compilado para AVX2, não só para este PC, sem perder velocidade: 2 min de áudio em 4,7 s,
     contra 4,6 s da versão só para este processador. Sem AVX2, o app avisa em vez de fechar.
+  - ✅ Transcrição na placa de vídeo (Vulkan): 15 min em menos de 5 s, contra cerca de 29 s no processador, que
+    continua servindo quando não há placa ou ela falha ([motor.md](motor.md)). Só testado com NVIDIA.
+  - ✅ Executável compilado para ocupar menos: 54 MB em vez de 81. Os programas da placa de vídeo somam 38 MB,
+    e o total fica em 92 MB.
   - ⬜ Pacote para outras distribuições (o do Arch compila na máquina de quem instala).
 - 🟡 **iOS:** funciona no simulador; falta um iPhone de verdade ([abaixo](#ios-no-simulador-2026-12-28)).
 - 🟡 **macOS:** abre, transcreve e lê; a gravação ainda não foi testada ([abaixo](#macos-2026-12-28)).
@@ -156,7 +160,8 @@ Mac mini M2 Pro, macOS 27.3. Mesmas telas do Linux; `scripts/build-macos-app.sh`
 - ⬜ **Gravar.** O macOS só libera com alguém na tela para aceitar as permissões, e isso ainda não foi feito.
   Faltam: as duas faixas, a saída escolhida e a padrão, a troca da saída ou a retirada de um aparelho no
   meio, a duração contra o relógio, a pausa, fechar gravando e as permissões negadas de verdade.
-- ⬜ Baixar o modelo pelo app no Mac, e uma chamada real.
+- ⬜ Baixar o modelo pelo app no Mac, com a porcentagem andando na tela, e uma chamada real.
+- ⬜ O app compilado com as otimizações de tamanho e com a volta para o processador se a GPU falhar.
 
 A gravação do som usa um *process tap* do Core Audio, que só copia o que os apps mandam para a saída. O aviso
 de permissão do som do computador usa funções internas do macOS (TCC), porque não há uma pública. Se a

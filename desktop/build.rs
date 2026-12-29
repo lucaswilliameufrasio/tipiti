@@ -14,11 +14,14 @@ fn main() {
             config.define(format!("GGML_{feature}"), "ON");
         }
     }
+    // The graphics card is 3 to 8 times faster than the processor (docs/motor.md).
+    // The engine goes on without it when there is none or it fails.
     let mac = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos");
     if mac {
-        // The GPU: over three times faster here than the processor (docs/motor.md).
         config.define("TRANSCRIBE_METAL", "ON");
         config.define("GGML_METAL_EMBED_LIBRARY", "ON");
+    } else {
+        config.define("TRANSCRIBE_VULKAN", "ON");
     }
     let out = config
         .profile("Release")
@@ -53,6 +56,12 @@ fn main() {
             println!("cargo:rustc-link-lib=framework={framework}");
         }
     } else {
+        println!(
+            "cargo:rustc-link-search=native={}",
+            build.join("transcribe/ggml/src/ggml-vulkan").display()
+        );
+        println!("cargo:rustc-link-lib=static=ggml-vulkan");
+        println!("cargo:rustc-link-lib=dylib=vulkan");
         println!("cargo:rustc-link-lib=dylib=stdc++");
         println!("cargo:rustc-link-lib=dylib=m");
     }

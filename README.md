@@ -91,7 +91,8 @@ bun run check                              # lint, typecheck, testes, licenças
 JAVA_HOME=… ANDROID_HOME=… bun run android --build-only --release
 ```
 
-Computador (Linux ou macOS):
+Computador (Linux ou macOS). No Linux, além do Rust e do CMake, precisa de `glslc` e dos cabeçalhos do
+PipeWire, do Vulkan e do SPIR-V:
 
 ```sh
 cd desktop

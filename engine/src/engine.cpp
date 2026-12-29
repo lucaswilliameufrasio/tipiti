@@ -19,6 +19,7 @@
 struct tp_engine {
     transcribe_session * session = nullptr;
     std::string          model_path;
+    int                  n_threads = 0;
 };
 
 namespace {
@@ -27,6 +28,45 @@ void set_err(char * err, size_t len, const std::string & msg) {
     if (err != nullptr && len > 0) {
         std::snprintf(err, len, "%s", msg.c_str());
     }
+}
+
+transcribe_status open_session(const std::string & path, int n_threads, transcribe_backend_request backend,
+                               transcribe_session ** out) {
+    transcribe_session_params sp;
+    transcribe_session_params_init(&sp);
+    sp.n_threads = n_threads;
+    transcribe_model_load_params lp;
+    transcribe_model_load_params_init(&lp);
+    lp.backend = backend;
+    try {
+        return transcribe_open(path.c_str(), &lp, &sp, out);
+    } catch (...) {  // graphics drivers throw
+        return TRANSCRIBE_ERR_BACKEND;
+    }
+}
+
+transcribe_status run(transcribe_session * session, const std::vector<float> & pcm, const transcribe_run_params * rp) {
+    try {
+        return transcribe_run(session, pcm.data(), static_cast<int>(pcm.size()), rp);
+    } catch (...) {
+        return TRANSCRIBE_ERR_BACKEND;
+    }
+}
+
+/* The graphics card failed (no memory left, driver gone): goes on without it.
+ * False when the processor was already the one in use. */
+bool move_to_cpu(tp_engine * e) {
+    if (std::strcmp(transcribe_model_backend(transcribe_get_model(e->session)), "cpu") == 0) {
+        return false;
+    }
+    transcribe_session * session = nullptr;
+    if (open_session(e->model_path, e->n_threads, TRANSCRIBE_BACKEND_CPU, &session) != TRANSCRIBE_OK) {
+        return false;
+    }
+    std::fprintf(stderr, "tipiti: a placa de vídeo falhou; continuando no processador\n");
+    transcribe_close(e->session);
+    e->session = session;
+    return true;
 }
 
 bool file_exists(const std::string & path) {
@@ -178,11 +218,12 @@ tp_status tp_engine_open(const char * model_path, int n_threads, tp_engine ** ou
         set_err(err, err_len, std::string("modelo não encontrado: ") + model_path);
         return TP_ERR_MODEL;
     }
-    transcribe_session_params sp;
-    transcribe_session_params_init(&sp);
-    sp.n_threads = n_threads;
     transcribe_session * session = nullptr;
-    const transcribe_status st   = transcribe_open(model_path, nullptr, &sp, &session);
+    transcribe_status    st      = open_session(model_path, n_threads, TRANSCRIBE_BACKEND_AUTO, &session);
+    if (st != TRANSCRIBE_OK) {
+        // The graphics card may be out of memory; the processor may still do.
+        st = open_session(model_path, n_threads, TRANSCRIBE_BACKEND_CPU, &session);
+    }
     if (st != TRANSCRIBE_OK) {
         set_err(err, err_len, std::string("falha ao carregar o modelo: ") + transcribe_status_string(st));
         return TP_ERR_MODEL;
@@ -190,6 +231,7 @@ tp_status tp_engine_open(const char * model_path, int n_threads, tp_engine ** ou
     auto * e       = new tp_engine();
     e->session     = session;
     e->model_path  = model_path;
+    e->n_threads   = n_threads;
     *out           = e;
     return TP_OK;
 }
@@ -337,7 +379,12 @@ tp_status tp_engine_transcribe(tp_engine * e, const char * recording_dir, const 
                 result = TP_ERR_AUDIO;
                 break;
             }
-            const transcribe_status st = transcribe_run(e->session, pcm.data(), static_cast<int>(pcm.size()), &rp);
+            transcribe_status st = run(e->session, pcm, &rp);
+            if (st != TRANSCRIBE_OK && st != TRANSCRIBE_ERR_ABORTED && st != TRANSCRIBE_ERR_OUTPUT_TRUNCATED &&
+                move_to_cpu(e)) {
+                transcribe_set_abort_callback(e->session, abort_trampoline, &ctx);
+                st = run(e->session, pcm, &rp);
+            }
             if (st == TRANSCRIBE_ERR_ABORTED) {
                 result = TP_ABORTED;
                 break;

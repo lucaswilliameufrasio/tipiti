@@ -112,6 +112,24 @@ para carregar.
 As 2 317 palavras saíram iguais; só os tempos de alguns trechos mudaram. O app usa Metal: é mais de três
 vezes mais rápido e deixa o processador livre durante uma chamada.
 
+### No Linux: GPU ou processador (2026-12-28)
+
+Ryzen 9 7900 (24 threads) e GeForce RTX 3070 Ti, a mesma palestra de 15 min, CLI de bancada:
+
+| Motor | Tempo | Pico de RAM |
+|---|---|---|
+| Vulkan | 4,5 a 4,9 s | 370 MiB |
+| Vulkan, na primeira vez | 19,3 s | 387 MiB |
+| Processador (threads no padrão) | 28,3 / 29,8 s | 874 MiB |
+
+- Na primeira vez a placa ainda prepara os programas dela; o driver guarda o resultado.
+- O texto saiu igual, menos uma palavra ("a") em 2 317.
+- 8 ou 12 threads não ganharam do padrão, que usa todas.
+- No app, uma gravação de 30 min (duas faixas de 15) levou 9,7 s.
+- **Sem placa, ou se ela falhar**, o motor segue no processador. Conferido sem driver, com o modelo sem
+  caber na placa e com uma falha provocada no 5º bloco: os 16 blocos saíram nos três casos.
+- Placas AMD e Intel, e placas integradas, não foram testadas.
+
 ### Leitura da qualidade
 
 Não há transcrição de referência, então **não há WER**. Li os dois textos inteiros (2 387 e

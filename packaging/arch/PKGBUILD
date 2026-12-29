@@ -2,7 +2,7 @@
 # Builds from this checkout: cd packaging/arch && makepkg -si
 pkgname=tipiti
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Grava o microfone e o som do computador e transcreve em português, sem internet'
 arch=('x86_64')
 url='https://github.com/lucaswilliameufrasio/tipiti'
@@ -11,7 +11,7 @@ depends=('fontconfig' 'gcc-libs' 'glibc' 'libpipewire' 'libxkbcommon' 'vulkan-ic
 optdepends=('xdg-desktop-portal: escolher onde salvar e qual arquivo abrir'
             'libxkbcommon-x11: janela no X11')
 # Also needs Rust, from rustup or from the 'rust' package.
-makedepends=('clang' 'cmake')
+makedepends=('clang' 'cmake' 'shaderc' 'spirv-headers' 'vulkan-headers')
 options=('!lto' '!debug')
 
 _root="$startdir/../.."

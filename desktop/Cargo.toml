@@ -33,3 +33,9 @@ objc2-core-audio = "0.3"
 objc2-core-audio-types = "0.3"
 objc2-core-foundation = "0.3"
 objc2-foundation = "0.3"
+
+# A third smaller; it only makes the final build slower.
+[profile.release]
+strip = "symbols"
+lto = "fat"
+codegen-units = 1
