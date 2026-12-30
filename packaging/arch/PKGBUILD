@@ -1,7 +1,7 @@
 # Maintainer: Lucas Eufrasio
 # Builds from this checkout: cd packaging/arch && makepkg -si
 pkgname=tipiti
-pkgver=0.1.1
+pkgver=0.1.2
 pkgrel=1
 pkgdesc='Grava o microfone e o som do computador e transcreve em português, sem internet'
 arch=('x86_64')

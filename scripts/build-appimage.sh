@@ -10,14 +10,22 @@ cleanup() {
 trap cleanup EXIT
 app="$stage/Tipiti.AppDir"
 
-# Both projects reuse the "continuous" tag. Pin the assets and verify before use.
+# Prefer public downloads: shared runners can get 403 from the anonymous API.
+# Both projects reuse "continuous"; fall back to the pinned ID if it moved.
 fetch() {
+  local repo=$1 file=$2 id=$3 digest=$4
+  local dest="$stage/$repo"
+  if curl -fsSL --retry 3 "https://github.com/AppImage/$repo/releases/download/continuous/$file" -o "$dest" &&
+     echo "$digest  $dest" | sha256sum --check; then
+    return 0
+  fi
+  echo "Retrying $repo with asset ID $id" >&2
   curl -fsSL --retry 3 -H 'Accept: application/octet-stream' \
-    "https://api.github.com/repos/AppImage/$1/releases/assets/$2" -o "$stage/$1"
-  echo "$3  $stage/$1" | sha256sum --check
+    "https://api.github.com/repos/AppImage/$repo/releases/assets/$id" -o "$dest"
+  echo "$digest  $dest" | sha256sum --check
 }
-fetch appimagetool 715388534 e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03
-fetch type2-runtime 657374641 617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46
+fetch appimagetool appimagetool-x86_64.AppImage 715388534 e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03
+fetch type2-runtime runtime-x86_64 657374641 617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46
 chmod +x "$stage/appimagetool"
 bash scripts/install-linux.sh "${CARGO_TARGET_DIR:-desktop/target}/release/tipiti-desktop" "$app"
 ln -s usr/bin/tipiti "$app/AppRun"
